@@ -8,7 +8,7 @@ package app.fanela.tv;
 final class Match {
     String club;        // followed club (ESPN team id) this match belongs to
     String team;        // "FC" or "BC"
-    String source;      // espn | el | ec | tsdb | s24 | nba
+    String source;      // espn | el | ec | tsdb | nba (primary feeds) | sofa (SofaFeed, the gap filler) | s24 (guide-found)
     String key;         // club|source-id, e.g. 435|espn:401896730
     String comp;        // competition code or label (I18n.comp)
     String league;      // espn slug (gre.1, eng.1, nba), "euroleague", "eurocup", "gbl", "gre.cup"
@@ -45,6 +45,12 @@ final class Match {
     String oppScore() { return clubHome() ? as : hs; }
     String opponentRaw() { return clubHome() ? away : home; }
     boolean hasScore() { return hs != null && as != null && !hs.isEmpty() && !as.isEmpty() && !"null".equals(hs); }
+
+    /** Over by the clock, and no feed has given its result yet (Engine.timeStates): listed among the results as such. */
+    boolean awaiting() { return "post".equals(state) && !hasScore() && "AWAITING".equals(detail); }
+
+    /** A result to list: a final score, or a game that is over and awaiting it. */
+    boolean listedResult() { return "post".equals(state) && (hasScore() || awaiting()); }
 
     /**
      * "Olympiacos vs Dubai", "Ολυμπιακός vs Ντουμπάι": the launcher's title and the spoken description. "vs" in both

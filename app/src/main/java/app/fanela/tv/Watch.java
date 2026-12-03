@@ -18,8 +18,8 @@ interface Watch {
 
     void prepare(Context c);
 
-    /** The club's listings, or null. */
-    Object fetch(Context c, Teams.Club k, List<Match> known, boolean basket);
+    /** The club's listings, or null. sports: the club's choice (Teams.sports). */
+    Object fetch(Context c, Teams.Club k, List<Match> known, String sports);
 
     void apply(List<Match> all, Teams.Club k, Object listings);
 }

@@ -53,7 +53,7 @@ final class TvGuideProvider implements Watch {
     }
 
     /** Programmes around the club's next few kick-offs, on every channel. */
-    public Object fetch(Context c, Teams.Club k, List<Match> known, boolean basket) {
+    public Object fetch(Context c, Teams.Club k, List<Match> known, String sports) {
         List<Programme> out = new ArrayList<>();
         if (channels.isEmpty()) return out;
         long now = System.currentTimeMillis();

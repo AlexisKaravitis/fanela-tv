@@ -427,6 +427,7 @@ final class AppKit {
     /** A score's width at a size (home first, the dash with .04 em either side). */
     static float scoreWidth(String hs, String as, float size) {
         Paint p = text(Ui.COND_BOLD, size, 0);
+        hs = shown(hs); as = shown(as);
         return p.measureText(hs) + p.measureText("–") + 0.08f * size + p.measureText(as);
     }
 
@@ -434,17 +435,21 @@ final class AppKit {
     static float score(Canvas cv, Match m, float x, float baseline, float size, int color, float alpha) {
         Paint p = text(Ui.COND_BOLD, size, color);
         boolean mineHome = m.clubHome();
+        String hs = shown(m.hs), as = shown(m.as);
         float xx = x;
         p.setColor(Ui.alpha(color, (mineHome ? 1f : 0.6f) * alpha));
-        cv.drawText(m.hs, xx, baseline, p);
-        xx += p.measureText(m.hs) + 0.04f * size;
+        cv.drawText(hs, xx, baseline, p);
+        xx += p.measureText(hs) + 0.04f * size;
         p.setColor(Ui.alpha(color, 0.42f * alpha));
         cv.drawText("–", xx, baseline, p);
         xx += p.measureText("–") + 0.04f * size;
         p.setColor(Ui.alpha(color, (mineHome ? 0.6f : 1f) * alpha));
-        cv.drawText(m.as, xx, baseline, p);
-        return xx + p.measureText(m.as) - x;
+        cv.drawText(as, xx, baseline, p);
+        return xx + p.measureText(as) - x;
     }
+
+    /** A side's score as drawn: "?" while a finished game awaits its result (Match.awaiting), never a crash on null. */
+    static String shown(String s) { return s == null || s.isEmpty() || "null".equals(s) ? "?" : s; }
 
     // ---------- small things ----------
     /** "[OK] opens Magenta TV" with its right edge at x, centred on cy; returns its width. */

@@ -172,7 +172,7 @@ final class SeasonTableProvider implements Watch {
 
     public void prepare(Context c) { load(c); }
 
-    public Object fetch(Context c, Teams.Club k, List<Match> known, boolean basket) { return null; }
+    public Object fetch(Context c, Teams.Club k, List<Match> known, String sports) { return null; }
 
     public void apply(List<Match> all, Teams.Club k, Object listings) { }  // guessed while parsing
 }

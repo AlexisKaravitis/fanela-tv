@@ -26,13 +26,16 @@ final class GreeceProvider implements Watch {
     }
 
     /** {MagentaTV airings, SofaScore airings} for the club. */
-    public Object fetch(Context c, Teams.Club k, List<Match> known, boolean basket) {
-        return new Object[]{Guide.magenta(c, k, known), Sofa.airings(c, k, known, basket)};
+    public Object fetch(Context c, Teams.Club k, List<Match> known, String sports) {
+        return new Object[]{Guide.magenta(c, k, known), Sofa.airings(c, k, known, sports)};
     }
 
-    /** Cup and basketball games no fixture feed lists, from Sport24 (null when the guide is empty). */
-    List<Match> discover(List<Match> known, Teams.Club k, boolean basket) {
-        return s24.isEmpty() ? null : Guide.discover(known, s24, k, basket);
+    /**
+     * Cup and basketball games no fixture feed lists, from Sport24 (null when the guide is empty): the fallback for when
+     * SofaScore (SofaFeed, asked first) has not answered; a SofaScore game replaces it (Store.mergeInto).
+     */
+    List<Match> discover(List<Match> known, Teams.Club k, String sports) {
+        return s24.isEmpty() ? null : Guide.discover(known, s24, k, sports);
     }
 
     @SuppressWarnings("unchecked")

@@ -143,7 +143,7 @@ final class Cards {
     static Match pickLast(List<Match> all, String club, String team) {
         Match best = null;
         for (Match m : all) {
-            if (!club.equals(m.club) || !team.equals(m.team) || !"post".equals(m.state) || !m.hasScore()) continue;
+            if (!club.equals(m.club) || !team.equals(m.team) || !m.listedResult()) continue;
             if (best == null || m.start > best.start) best = m;
         }
         return best;
@@ -601,6 +601,7 @@ final class Cards {
     }
 
     static String finalWord(Match m) {
+        if (m.awaiting()) return I18n.detail("AWAITING");
         return "FT_AET".equals(m.detail) || "FT_PEN".equals(m.detail) ? I18n.detail(m.detail) : I18n.t("final");
     }
 
@@ -709,7 +710,7 @@ final class Cards {
     /** Recent results of one team, newest first. */
     static List<Match> results(List<Match> all, String club, String team, int max) {
         List<Match> out = new ArrayList<>();
-        for (Match m : all) if (club.equals(m.club) && team.equals(m.team) && "post".equals(m.state) && m.hasScore()) out.add(m);
+        for (Match m : all) if (club.equals(m.club) && team.equals(m.team) && m.listedResult()) out.add(m);
         java.util.Collections.sort(out, new java.util.Comparator<Match>() {
             public int compare(Match a, Match b) { return Long.compare(b.start, a.start); }
         });
@@ -726,7 +727,7 @@ final class Cards {
     /** render false: the same slots from the card files already on the TV, nothing drawn (a card not drawn yet has URI ""). */
     static List<Ref> forApp(Context c, Teams.Club k, List<Match> all, boolean render) {
         long now = System.currentTimeMillis();
-        String[] teams = k.teams(Teams.basketball(c));
+        String[] teams = k.teams(Teams.sports(c, k));
         List<Ref> coming = new ArrayList<>(), done = new ArrayList<>();
         for (String team : teams) {
             String t = "c" + k.id + "_" + team.toLowerCase(Locale.US);
@@ -800,16 +801,16 @@ final class Cards {
 
     static void publish(Context c, Teams.Club k, List<Match> all) throws Exception {
         long now = System.currentTimeMillis();
-        long id = HomeRows.channel(c, k.rowKey(), k.heading(), channelLogoLazy(c, k));
+        String sports = Teams.sports(c, k);
+        long id = HomeRows.channel(c, k.rowKey(), k.heading(sports), channelLogoLazy(c, k));  // renamed when the choice changes
         SharedPreferences sp = c.getSharedPreferences("cards", Context.MODE_PRIVATE);
         List<HomeRows.Tile> tiles = new ArrayList<>();
         StringBuilder rowSig = new StringBuilder();
-        boolean basket = Teams.basketball(c);
         for (int pass = 0; pass < 2; pass++) {
             boolean last = pass == 1;
             List<Ref> refs = new ArrayList<>();
             for (String team : new String[]{"FC", "BC"}) {
-                if (!k.shows(team, basket)) continue;
+                if (!k.shows(team, sports)) continue;
                 Match m = last ? pickLast(all, k.id, team) : pickNow(all, k.id, team, now);
                 if (m == null) continue;
                 add(refs, ensure(c, k, m, "c" + k.id + "_" + team.toLowerCase(Locale.US) + (last ? "_tvlast" : "_tvnow"), last, now));
@@ -859,14 +860,15 @@ final class Cards {
             Teams.Club k = Teams.find(c, club);
             if (k == null) return;
             all = new ArrayList<>();
-            for (Sources.Result r : Sources.fetch(c, k, true)) all.addAll(r.list);
+            String sports = Teams.sports(c, k);
+            for (Sources.Result r : Sources.fetch(c, k, sports)) all.addAll(r.list);
             Channels.load(c);
             List<Watch> ws = Where.providers(c, Where.country());
             for (Watch w : ws) w.prepare(c);
             GreeceProvider g = Where.greece(ws);
-            List<Match> found = g == null ? null : g.discover(all, k, true);
+            List<Match> found = g == null ? null : g.discover(all, k, sports);
             if (found != null) all.addAll(found);
-            for (Watch w : ws) w.apply(all, k, w.fetch(c, k, all, true));
+            for (Watch w : ws) w.apply(all, k, w.fetch(c, k, all, sports));
             Crests.resolve(c, all);
             Crests.fill(c, all);
             Engine.timeStates(all, now);

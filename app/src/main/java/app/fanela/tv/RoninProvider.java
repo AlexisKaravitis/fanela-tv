@@ -149,7 +149,7 @@ final class RoninProvider implements Watch {
         return k.replaceAll(" (FC|CF|AFC|SC|AC|CD|SV|FK|SK|BC|CLUB) ", " ").replaceAll("\\s+", " ").trim();
     }
 
-    public Object fetch(Context c, Teams.Club k, List<Match> known, boolean basket) { return null; }
+    public Object fetch(Context c, Teams.Club k, List<Match> known, String sports) { return null; }
 
     /** Confirms the channel of the club's upcoming matches that Ronin lists. */
     public void apply(List<Match> all, Teams.Club k, Object ignored) {

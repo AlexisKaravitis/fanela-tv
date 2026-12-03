@@ -12,11 +12,12 @@ final class ClubViews {
     /**
      * A followed club in the rail (176 wide): the selected one with its crest at 120, its name in bold and the 5 px
      * marker; the others with the crest at 76, the name and one line of awareness (next kick-off, a fresh result, or
-     * the LIVE score in live red).
+     * the LIVE score in live red). A club whose heading carries the sport (basketball only, not the NBA) has the sport
+     * token on its crest: a 34 px disc in the rail's ink with the basketball glyph (SPEC-SPORT-CHOICE 7.1).
      */
     static final class RailItem extends AppViews.Cell {
         HomeModel.ClubData data;
-        boolean selected;
+        boolean selected, token;
         AppArt.Decal big, small;
         int ink = Ui.TXT;
 
@@ -26,8 +27,10 @@ final class ClubViews {
 
         void bind(HomeModel.ClubData d, boolean selected, AppArt.Decal big, AppArt.Decal small, int ink, boolean onLight) {
             this.data = d; this.selected = selected; this.big = big; this.small = small; this.ink = ink; this.onLight = onLight;
+            String sports = Teams.sports(getContext(), d.club);
+            token = d.club.sportInHeading(sports);
             String sub = d.rail.isEmpty() ? "" : ". " + d.rail;
-            setContentDescription(d.club.label() + (selected ? ", " + AppText.t("selected") : "") + sub);
+            setContentDescription(d.club.heading(sports) + (selected ? ", " + AppText.t("selected") : "") + sub);
             invalidate();
         }
 
@@ -43,17 +46,27 @@ final class ClubViews {
                 m.setColor(ink);
                 cv.drawRoundRect(new RectF(0, 22, 5, 134), 3, 3, m);
                 if (big != null) big.draw(cv, cx, 74, null);
+                if (token) token(cv, 137, 116);
                 Paint n = Ui.paint(Ui.BOLD, 24, ink);  // 24 px, the spec's minimum: a longer name is cut, never shrunk
                 AppKit.centre(cv, n, AppKit.cut(n, data.club.label(), 170), cx, 166.6f);
                 return;
             }
             if (small != null) small.draw(cv, cx, 52, null);
+            if (token) token(cv, 122, 79);
             Paint n = Ui.paint(Ui.MEDIUM, 24, ink);
             AppKit.centre(cv, n, AppKit.cut(n, data.club.label(), 170), cx, 122.56f);
             if (!data.rail.isEmpty()) {  // AppText.railNext keeps it short enough for 172 px at 24
                 Paint s = Ui.paint(data.railLive ? Ui.BOLD : Ui.REGULAR, 24, data.railLive ? Ui.LIVE_TEXT : Ui.alpha(ink, Ui.A2));
                 AppKit.centre(cv, s, AppKit.cut(s, data.rail, 172), cx, 157.4f);
             }
+        }
+
+        /** The sport token: a 34 px disc in the rail's ink, the basketball glyph (22) in the contrasting colour. */
+        private void token(Canvas cv, float cx, float cy) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setColor(ink);
+            cv.drawCircle(cx, cy, 17, p);
+            AppKit.sport(cv, "BC", cx, cy, 22, android.graphics.Color.luminance(ink) > 0.4f ? 0xFF111111 : Ui.TXT);
         }
     }
 
@@ -97,7 +110,9 @@ final class ClubViews {
         }
 
         static String name(Match m) { return I18n.team(m.opponentRaw()); }
-        static String meta(Match m) { return AppText.shortDate(m.start) + " · " + I18n.comp(m.comp); }
+        static String meta(Match m) {
+            return AppText.shortDate(m.start) + " · " + (m.awaiting() ? I18n.detail("AWAITING") : I18n.comp(m.comp));
+        }
 
         /** The tile's width for its content (maxText: the name and meta line are cut to it). */
         static float width(Match m, boolean both, float maxText) {

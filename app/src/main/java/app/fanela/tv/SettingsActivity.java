@@ -30,7 +30,8 @@ import java.util.concurrent.Executors;
 /**
  * Settings (SPEC-APP 5), built for the remote, and the first start ("setup" extra): language and country, then clubs,
  * Done / Skip. Your clubs: the league chips (the viewer's own first, follow counts) over that league's club tiles; OK
- * on a tile follows or unfollows at once. Options: language and favourite cycle in place, country opens its list,
+ * on a tile follows or unfollows at once, or, for a club with a football and a basketball side, opens the sport sheet
+ * (SPEC-SPORT-CHOICE: football, basketball or both, and "Stop following"). Options: language and favourite cycle in place, country opens its list,
  * switches toggle, Appearance opens its page, the About texts open in a panel. Every change is saved at once and the
  * data refreshes in the background. Screens stack on top of each other (Appearance, Country, the text panel) and Back
  * takes them off one at a time; the D-pad walks each screen's lines of items (SettingsViews.Page).
@@ -61,6 +62,9 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private final List<View> returns = new ArrayList<>();
     private AppearancePage appearance;
     private SettingsViews.TextPanel panel;
+    /** The sport sheet on top (null when closed), and the list of clubs that play both (Options). */
+    private SportSheet sheet;
+    private SettingsViews.Page sportsPage;
     /** Which text the panel shows ("credits", "privacy"), to open it again after the system re-creates the screen. */
     private String panelId;
 
@@ -75,7 +79,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private SettingsViews.Block gridBlock, hiddenBlock, statusBlock, favBlock;
     private final List<SettingsViews.ClubTile> tiles = new ArrayList<>();
     private View clubsAnchor, optionsAnchor, aboutAnchor;
-    private SettingsViews.OptionRow langRow, favRow, countryRow, basketRow, rowsRow, appearanceRow, statusRow;
+    private SettingsViews.OptionRow langRow, favRow, countryRow, sportsRow, rowsRow, appearanceRow, statusRow;
     private final List<SettingsViews.OptionRow> options = new ArrayList<>(), about = new ArrayList<>(), hidden = new ArrayList<>();
     private final Map<View, SettingsViews.Block> rowBlocks = new HashMap<>();
     private FrameLayout hiddenBox;
@@ -154,6 +158,8 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         if (stack.isEmpty() || leaving) return null;
         if (appearance != null && top == appearance.page) return "appearance";
         if (panel != null && top == panel.getParent()) return panelId == null ? null : "text:" + panelId;
+        if (sheet != null && top == sheet) return "sheet:" + sheet.club.id;
+        if (sportsPage != null && top == sportsPage) return "sports";
         return "country";  // the only other screen
     }
 
@@ -165,6 +171,13 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         else if (screen.equals("country") && countryRow != null) { openCountry(); page = (SettingsViews.Page) top(); }
         else if (screen.equals("text:credits") && !setup) openCredits();
         else if (screen.equals("text:privacy") && !setup) openPrivacy();
+        else if (screen.equals("sports") && sportsRow != null) { openSportsList(); page = sportsPage; }
+        else if (screen.startsWith("sheet:")) {  // the sport sheet, its focused option kept
+            Teams.Club k = Teams.find(this, screen.substring(6));
+            if (k != null && k.bothSides()) openSheet(k);
+            View o = sheet == null ? null : tagged(sheet, focus);
+            if (o != null) o.requestFocus();
+        }
         View f = page == null ? null : tagged(page, focus);
         if (f != null) { f.requestFocus(); page.reveal(f, false); }
     }
@@ -226,6 +239,11 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         View top = top();
         if (top != null && panel != null && top == panel.getParent()) {
             if (dir == SettingsLogic.UP || dir == SettingsLogic.DOWN) panel.scrollBy(dir == SettingsLogic.UP ? -SettingsViews.TextPanel.STEP : SettingsViews.TextPanel.STEP);
+            return;
+        }
+        if (top != null && top == sheet) {  // the sheet's rows: Up / Down, no wrap
+            View next = sheet.move(getCurrentFocus(), dir);
+            if (next != null) next.requestFocus();
             return;
         }
         SettingsViews.Page page = top instanceof SettingsViews.Page ? (SettingsViews.Page) top : main;
@@ -297,6 +315,13 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         stack.add(screen);
         if (under instanceof ViewGroup) ((ViewGroup) under).setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         root.addView(screen, root.indexOfChild(focusLayer), new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (screen instanceof SportSheet) {  // its own motion (160 ms); the page behind is out of reach for screen readers
+            under.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            ((SportSheet) screen).open();
+            if (focus != null) focus.requestFocus();
+            updateBack();
+            return;
+        }
         screen.setAlpha(0);
         screen.setTranslationY(Ui.PUSH_RISE * s);
         screen.animate().alpha(1).translationY(0).setDuration(Ui.PUSH_MS).setInterpolator(Ui.FAST_OUT_SLOW_IN)
@@ -321,7 +346,15 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
             showAppearanceValue();
         }
         if (panel != null && screen == panel.getParent()) panel = null;
+        if (screen == sportsPage) { sportsPage = null; showSportsRow(); }  // the count, back on the Options row
         if (back != null && back.isAttachedToWindow()) back.requestFocus();
+        if (screen == sheet) {  // a 120 ms fade, no motion
+            sheet = null;
+            under.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            ((SportSheet) screen).close(new Runnable() { public void run() { root.removeView(screen); } });
+            updateBack();
+            return;
+        }
         screen.animate().alpha(0).translationY(Ui.PUSH_RISE * s).setDuration(Ui.PUSH_MS).setInterpolator(Ui.FAST_OUT_SLOW_IN)
             .withEndAction(new Runnable() { public void run() { root.removeView(screen); } }).start();
         updateBack();
@@ -338,7 +371,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private void buildMain() {
         if (main != null) { main.release(); root.removeView(main); }
         chips.clear(); tiles.clear(); options.clear(); about.clear(); hidden.clear(); rowBlocks.clear();
-        langRow = favRow = countryRow = basketRow = rowsRow = appearanceRow = statusRow = null;
+        langRow = favRow = countryRow = sportsRow = rowsRow = appearanceRow = statusRow = null;
         skip = done = null;
         hiddenBox = null;
         hiddenBlock = statusBlock = favBlock = null;
@@ -403,14 +436,11 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
             showFavourite();
             countryRow = countryRow();
             addRow(p, countryRow, 14);
-            basketRow = row("basket", I18n.t("basketball"), I18n.t("basketball_hint"));
-            showSwitch(basketRow, Teams.basketball(this));
-            basketRow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                settings.edit().putBoolean("basket", !Teams.basketball(SettingsActivity.this)).commit();
-                showSwitch(basketRow, Teams.basketball(SettingsActivity.this));
-                changed();
-            }});
-            addRow(p, basketRow, 14);
+            // the old Basketball switch's slot: the followed clubs that play both (only while there is one)
+            sportsRow = row("sports", I18n.t("sports_row"), I18n.t("sports_row_hint"));
+            sportsRow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openSportsList(); } });
+            addRow(p, sportsRow, 14);
+            showSportsRow();
             if (HomeRows.supported(this)) {
                 // QAS-12: a followed sport has its row too (nothing followed: the clubs' words, as before)
                 rowsRow = row("rows", I18n.t("rows"), I18n.t(Sports.followed(this).isEmpty() ? "rows_hint" : "rows_hint_sports"));
@@ -775,23 +805,11 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private SettingsViews.ClubTile clubTile(final Teams.Club k, boolean followed) {
         final SettingsViews.ClubTile t = new SettingsViews.ClubTile(this, k, followed);
         t.setTag("club:" + k.id);
+        t.sports(followed && k.bothSides() ? Teams.sports(this, k) : null, false);
         t.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            Set<String> follow = new LinkedHashSet<>(Teams.followed(SettingsActivity.this));
-            boolean wasEmpty = follow.isEmpty();
-            t.on = !follow.contains(k.id);
-            if (t.on) follow.add(k.id); else follow.remove(k.id);
-            Teams.setFollowed(SettingsActivity.this, follow, t.on ? k : null);
-            settings.edit().putBoolean("onboarded", true).apply();
-            Ui.theme(SettingsActivity.this);  // the favourite club (the first followed until one is chosen) sets the colours
-            SettingsViews.theme(SettingsActivity.this);
-            t.describe();
+            if (k.bothSides()) { openSheet(k); return; }  // football, basketball or both: asked before anything is written
+            follow(t, k, !Teams.followed(SettingsActivity.this).contains(k.id));
             t.announceForAccessibility(t.getContentDescription());
-            recount();
-            if (wasEmpty != follow.isEmpty() || favRow != null) showFavourite();
-            repaint(root);
-            if (t.on && HomeRows.enabled(SettingsActivity.this)) addRow(k);
-            changed();
-            refreshStatus();
         }});
         // the crest (cached on disk after the first time) is decoded in the background; one not on the TV is downloaded
         // on a pool of its own, so a slow download never holds up the crests that are here. Meanwhile the tile shows
@@ -813,9 +831,172 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         return t;
     }
 
+    /**
+     * Follows or unfollows a club (the tile may be null: a sheet reopened for a club the grid does not show): the follow
+     * list, the first start's end, the colours, the counts, the favourite and sports rows, the home-screen row.
+     */
+    private void follow(SettingsViews.ClubTile t, Teams.Club k, boolean on) {
+        Set<String> follow = new LinkedHashSet<>(Teams.followed(this));
+        boolean wasEmpty = follow.isEmpty();
+        if (on) follow.add(k.id); else follow.remove(k.id);
+        Teams.setFollowed(this, follow, on ? k : null);  // an unfollowed club's sport choice goes too
+        settings.edit().putBoolean("onboarded", true).apply();
+        Ui.theme(this);  // the favourite club (the first followed until one is chosen) sets the colours
+        SettingsViews.theme(this);
+        if (t != null) {
+            t.on = on;
+            t.sports(on && k.bothSides() ? Teams.sports(this, k) : null, true);
+        }
+        recount();
+        if (wasEmpty != follow.isEmpty() || favRow != null) showFavourite();
+        showSportsRow();
+        repaint(root);
+        if (on && HomeRows.enabled(this)) addRow(k);
+        changed();
+        refreshStatus();
+    }
+
+    // ---------- the sport sheet (SPEC-SPORT-CHOICE 4) ----------
+    /** The grid shows a basketball league (EuroLeague, EuroCup, the NBA): its sheets focus "Basketball only". */
+    private boolean basketballGrid() {
+        Leagues.League l = Leagues.get(league);
+        return l != null && l.basketball();
+    }
+
+    private SettingsViews.ClubTile tile(String id) {
+        for (SettingsViews.ClubTile t : tiles) if (t.club.id.equals(id)) return t;
+        return null;
+    }
+
+    /** OK on a club with both sides: the sheet, focused on the club's choice (followed) or the default one. */
+    private void openSheet(final Teams.Club k) {
+        if (sheet != null) return;
+        final boolean followed = Teams.followed(this).contains(k.id);
+        final String current = followed ? Teams.sports(this, k) : null;
+        final boolean basketGrid = basketballGrid();
+        SettingsViews.ClubTile t = tile(k.id);
+        sheet = new SportSheet(this, k, t == null ? null : t.crest, current, new SportSheet.Listener() {
+            public void chosen(String choice) { sheetChosen(k, followed, current, basketGrid, choice); }
+        });
+        sheet.setScrimClick(new View.OnClickListener() { public void onClick(View v) { handleBack(); } });  // a mouse: Back
+        View focus = sheet.row(SportSheet.firstFocus(current, basketGrid, Teams.sportDefault(this)));
+        push(sheet, focus != null ? focus : sheet.rows.get(0), false);
+    }
+
+    /**
+     * An option taken: the club's choice is written and, if it was not followed, it is followed (the tile's own path);
+     * "Stop following" unfollows; the current option just closes. The sheet closes and the focus is back on the tile.
+     */
+    private void sheetChosen(Teams.Club k, boolean followed, String current, boolean basketGrid, String choice) {
+        SettingsViews.ClubTile t = tile(k.id);
+        if (SportSheet.STOP.equals(choice)) {
+            pop();
+            follow(t, k, false);
+            if (t != null) t.announceForAccessibility(t.getContentDescription());
+            return;
+        }
+        if (choice.equals(current)) { pop(); return; }
+        Teams.setSports(this, k.id, choice);
+        pop();
+        if (!followed) {
+            if (!basketGrid) Teams.setSportDefault(this, choice);  // a football viewer answers once, then presses OK twice
+            follow(t, k, true);
+        } else {
+            if (t != null) t.sports(choice, false);
+            showSportsRow();
+            changed();  // the club is due at once (Engine.sig); its row is renamed with the next publish
+            refreshStatus();
+            checkHiddenRows();
+        }
+        View a = t != null ? t : getCurrentFocus();
+        if (a != null) a.announceForAccessibility(I18n.f("following_club", k.label()) + ", " + SportSheet.words(choice).toLowerCase(I18n.locale()));
+    }
+
+    // ---------- Options > Football and basketball (SPEC-SPORT-CHOICE 6) ----------
+    /** The followed clubs that play both, in the order of the follow list. */
+    private List<Teams.Club> bothSidesFollowed() {
+        List<Teams.Club> out = new ArrayList<>();
+        for (String id : Teams.followed(this)) {
+            Teams.Club k = Teams.get(this, id);
+            if (k != null && k.bothSides()) out.add(k);
+        }
+        return out;
+    }
+
+    /** The Options row: shown while a followed club plays both, its value the count ("3 clubs"). */
+    private void showSportsRow() {
+        if (sportsRow == null) return;
+        int n = bothSidesFollowed().size();
+        sportsRow.value(I18n.f(n == 1 ? "sports_count_one" : "sports_count", n), false, false);
+        int vis = n == 0 ? View.GONE : View.VISIBLE;
+        if (sportsRow.getVisibility() != vis) {
+            boolean had = sportsRow.isFocused();
+            sportsRow.setVisibility(vis);
+            main.relayout();
+            relines();
+            if (had && countryRow != null) { countryRow.requestFocus(); main.reveal(countryRow, true); }  // the row above
+        } else resized(sportsRow);
+    }
+
+    /** The page: one row per club; OK cycles both, football, basketball, saved at once, refreshed once at the end. */
+    private void openSportsList() {
+        SettingsViews.Page p = new SettingsViews.Page(this, true);
+        SettingsViews.Text title = new SettingsViews.Text(this, I18n.t("sports_row"), Ui.BOLD, 56, Ui.TXT, 1100, 56 * 1.1f, 1).heading();
+        p.title(I18n.t("sports_row"));
+        p.add(title, 96, 1100, title.height(), 0);
+        SettingsViews.Text intro = new SettingsViews.Text(this, I18n.t("sports_intro"), Ui.REGULAR, 28, Ui.alpha(Ui.TXT, 0.68f), 1728, 0, 2);
+        p.add(intro, 96, 1728, intro.height(), 14);
+        List<View> rowsList = new ArrayList<>();
+        for (final Teams.Club k : bothSidesFollowed()) {
+            final SettingsViews.OptionRow r = new SettingsViews.OptionRow(this, "sports:" + k.id, k.label(), "", 1728);
+            r.setTag("sports:" + k.id);
+            r.reserve(I18n.t("sport_v_both"), I18n.t("sport_v_fc"), I18n.t("sport_v_bc"));
+            r.value(sportValue(Teams.sports(this, k)), false, false);
+            r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                String next = SettingsLogic.next(Arrays.asList(SportSheet.CHOICES), Teams.sports(SettingsActivity.this, k));
+                Teams.setSports(SettingsActivity.this, k.id, next);
+                r.value(sportValue(next), false, false);
+                r.announceForAccessibility(r.value);
+                SettingsViews.ClubTile t = tile(k.id);
+                if (t != null) t.sports(next, false);
+                refreshSportsSoon();
+            }});
+            p.add(r, 96, 1728, r.height(), rowsList.isEmpty() ? 28 : 14);
+            rowsList.add(r);
+        }
+        p.relayout();
+        for (View r : rowsList) p.lines.add(new SettingsViews.Line(null, Arrays.asList(r)));
+        sportsPage = p;
+        View focus = p.first();
+        push(p, focus, true);
+        if (focus != null) p.reveal(focus, false);
+    }
+
+    private static String sportValue(String choice) {
+        return I18n.t(Teams.FC.equals(choice) ? "sport_v_fc" : Teams.BC.equals(choice) ? "sport_v_bc" : "sport_v_both");
+    }
+
+    private SettingsLogic.Coalescer sportsRefresh;
+
+    /** The per-club page's presses: one refresh (and republish) for them all, through a coalescer. */
+    private void refreshSportsSoon() {
+        if (sportsRefresh == null) {
+            final Context app = getApplicationContext();
+            sportsRefresh = new SettingsLogic.Coalescer(refresher, new Runnable() { public void run() {
+                Engine.background();
+                try { Updater.schedule(app); Engine.refresh(app, false); } catch (Throwable ignored) { }
+            }});
+        }
+        sportsRefresh.request();
+    }
+
     private void post(final SettingsViews.ClubTile t, final Bitmap b) {
         if (b == null) return;
-        ui.post(new Runnable() { public void run() { if (!gone()) t.crest(b); } });
+        ui.post(new Runnable() { public void run() {
+            if (gone()) return;
+            t.crest(b);
+            if (sheet != null && sheet.club.id.equals(t.club.id)) sheet.crest(b);  // a sheet opened before the crest came
+        }});
     }
 
     /** A crest at the tile's size (sharp at the focused scale); null when the TV has no readable crest. */
@@ -976,14 +1157,13 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         StringBuilder sb = new StringBuilder();
         Set<String> follow = Teams.followed(this), sportsOn = Sports.followed(this);
         if (follow.isEmpty() && sportsOn.isEmpty()) sb.append(I18n.t("no_clubs")).append('\n');
-        boolean basket = Teams.basketball(this);
         // one line when all is well; a club is named only when its data is old (offline, or a source is down)
         long latest = Math.max(Store.lastUpdateAll(this), SportEngine.lastOk(this));  // the same value as Home's "Updated …"
         StringBuilder old = new StringBuilder();
         for (String id : follow) {
             Teams.Club k = Teams.get(this, id);
             if (k == null) continue;
-            for (String team : k.teams(basket)) {
+            for (String team : k.teams(Teams.sports(this, k))) {
                 long t = Store.lastUpdate(this, id, team);
                 if (t <= 0 || Store.stale(this, id, team))  // never loaded, or old
                     old.append("⚠ ").append(k.label()).append(" · ").append(I18n.t("FC".equals(team) ? "src_espn" : "src_basket"))
@@ -1127,7 +1307,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     /** Creates (or restores) the club's row now and asks Android to show it if it is hidden. */
     private void addRow(final Teams.Club k) {
         final Context app = getApplicationContext();
-        final String label = k.heading();
+        final String label = k.heading(Teams.sports(this, k));
         work.execute(new Runnable() { public void run() {
             try {
                 Net.fetchImage(app, k.crest);
@@ -1243,7 +1423,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
                 Teams.Club k = Teams.get(app, id);
                 if (k == null) continue;
                 long ch = row.getLong(k.rowKey(), -1);
-                if (ch != -1 && !pending.contains(ch + "\t") && !HomeRows.browsable(app, ch)) { ids.add(new long[]{ch}); names.add(k.heading()); }
+                if (ch != -1 && !pending.contains(ch + "\t") && !HomeRows.browsable(app, ch)) { ids.add(new long[]{ch}); names.add(k.heading(Teams.sports(app, k))); }
             }
             for (String sp : Sports.followed(app)) {  // the sports' rows ("sport_f1"), after the clubs'
                 long ch = row.getLong(Sports.rowKey(sp), -1);

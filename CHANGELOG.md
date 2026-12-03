@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.1 (3 December 2026)
+
+- Football, basketball or both, for each club. When you follow a club that has both (Olympiacos, Panathinaikos,
+  PAOK, Real Madrid...), Fanela asks which games you want to see; press OK on the club any time to change it or stop
+  following. The club's tile shows its choice, and a basketball-only club's row is named "Olympiacos · Basketball".
+  The old Basketball switch in Settings becomes "Football and basketball", a list of those clubs. Updating keeps what
+  you had: every club gets the old switch's setting.
+- Fix: every official game of a followed club shows again, with its result, in every competition. The Greek Cup
+  (Olympiacos – Panathinaikos 3-0 on 2 December never appeared), the Super Cups, the Greek Basket League for clubs that
+  also play in the EuroLeague or EuroCup, and a league game that is postponed (shown as postponed instead of
+  disappearing) now come from SofaScore when the main sources do not list them, with live scores while they are played.
+- A game that is over and whose result no source has given yet stays among the latest results, marked "Awaiting
+  result", instead of vanishing.
+- Pre-season tournaments are no longer listed as results, and the EuroLeague SuperCup keeps its own name.
+
 ## 1.3.0 (12 November 2026)
 
 Formula 1 and UFC, next to your clubs. Updating keeps every setting, and football works as before until you follow

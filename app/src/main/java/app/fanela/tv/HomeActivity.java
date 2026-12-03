@@ -312,7 +312,6 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
             Scenario.Snapshot sc = Scenario.active(this);
             h.now = sc != null ? sc.now : System.currentTimeMillis();
             h.favourite = sc != null ? sc.favourite : Teams.favourite(this);
-            boolean basket = Teams.basketball(this);
             for (String id : sc != null ? sc.follow : Teams.followed(this)) {
                 Teams.Club k = Teams.get(this, id);  // saved with the follow list: no league file is read here
                 if (k == null) continue;
@@ -320,7 +319,7 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
                 d.club = k;
                 d.colors = ClubLayout.colors(k);
                 d.kind = HomeModel.Kind.LOADING;
-                h.teams.put(id, k.teams(basket));
+                h.teams.put(id, k.teams(Teams.sports(this, k)));
                 h.clubs.add(d);
             }
             for (String sp : sc != null ? sc.sports : Sports.followed(this)) {  // each followed sport as loading
@@ -444,7 +443,7 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
         HomeModel h = new HomeModel();
         h.now = now;
         h.all = all;
-        boolean basket = Teams.basketball(app), waiting = !tried || refreshing;
+        boolean waiting = !tried || refreshing;
         Iterable<String> ids = sc != null ? sc.follow : Teams.followed(app);
         h.favourite = sc != null ? sc.favourite : Teams.favourite(app);
         boolean loading = false, stale = false;
@@ -455,7 +454,8 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
             HomeModel.ClubData d = new HomeModel.ClubData();
             d.club = k;
             d.colors = ClubLayout.colors(k);
-            String[] teams = k.teams(basket);
+            String sports = Teams.sports(app, k);  // the club's own choice: football, basketball or both
+            String[] teams = k.teams(sports);
             h.teams.put(id, teams);
             d.bothSports = teams.length > 1;
             d.hero = HomeModel.hero(all, id, teams, now);
@@ -463,7 +463,7 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
             d.latest.addAll(HomeModel.latest(all, id, teams, d.hero));
             d.fixtures.addAll(HomeModel.fixtures(all, id, teams, d.hero, now));
             HomeModel.rail(d, all, teams, now);
-            boolean ever = sc != null || Store.lastUpdate(app, id, k.mainTeam()) > 0;
+            boolean ever = sc != null || Store.lastUpdate(app, id, k.mainTeam(sports)) > 0;
             if (sc != null && "loading".equals(sc.mode) && id.equals(sc.favourite)) ever = false;
             boolean failedDemo = sc != null && "failed".equals(sc.mode) && d.hero == null && d.fixtures.isEmpty();  // debug scenario
             if (failedDemo) ever = false;
@@ -473,7 +473,7 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
                 d.latest.clear();
                 d.fixtures.clear();
             }
-            d.stale = sc == null && Store.stale(app, id, k.mainTeam());
+            d.stale = sc == null && Store.stale(app, id, k.mainTeam(sports));
             loading |= d.kind == HomeModel.Kind.LOADING;
             stale |= d.stale;
             h.clubs.add(d);

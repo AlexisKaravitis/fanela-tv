@@ -38,21 +38,33 @@ final class Teams {
         boolean hasBasket;
         String rowKey() { return "club_" + id; }
         String label() { return I18n.el() ? gr : name; }
-        /** The row heading: the name, and the sport for a basketball-only EuroLeague / EuroCup club ("Real Madrid · Basketball"). */
-        String heading() { return euroOnly() ? label() + " · " + I18n.t("basketball_group") : label(); }
+        /**
+         * The row heading: the name, and the sport when only basketball is shown and the name does not say it (a
+         * EuroLeague / EuroCup club, or a club followed for its basketball only: "Olympiacos · Basketball"; never the NBA).
+         */
+        String heading(String choice) { return sportInHeading(choice) ? label() + " · " + I18n.t("basketball_group") : label(); }
+        /** The heading carries the sport (heading()); the rail puts the sport token on the crest. */
+        boolean sportInHeading(String choice) { return !nba() && "BC".equals(teams(choice)[0]); }
         boolean nba() { return id.startsWith("nba"); }
         boolean euroOnly() { return id.startsWith("el"); }
         boolean basketOnly() { return nba() || euroOnly(); }
+        /** A football club with a basketball side: the viewer chooses football, basketball or both (Teams.sports). */
+        boolean bothSides() { return hasBasket && !basketOnly(); }
         /** The ESPN id (football, or basketball for the NBA). */
         String espnId() { return nba() ? id.substring(3) : id; }
-        /** The sport whose feed says whether the club's data is up to date. */
-        String mainTeam() { return basketOnly() ? "BC" : "FC"; }
-        /** The teams shown: football (and basketball when on and the club has a side), or basketball only. */
-        String[] teams(boolean basket) {
-            return basketOnly() ? new String[]{"BC"} : basket && hasBasket ? new String[]{"FC", "BC"} : new String[]{"FC"};
+        /** The sport whose feed says whether the club's data is up to date: basketball when only basketball is shown. */
+        String mainTeam(String choice) { return teams(choice)[0]; }
+        /**
+         * The teams shown for a choice (Teams.sports): BOTH football and basketball, FC football, BC basketball. A club
+         * with one side shows that side whatever the choice (a basketball side lost later: football until it is back).
+         */
+        String[] teams(String choice) {
+            if (basketOnly()) return new String[]{"BC"};
+            if (!hasBasket || FC.equals(choice)) return new String[]{"FC"};
+            return BC.equals(choice) ? new String[]{"BC"} : new String[]{"FC", "BC"};
         }
-        boolean shows(String team, boolean basket) {
-            for (String t : teams(basket)) if (t.equals(team)) return true;
+        boolean shows(String team, String choice) {
+            for (String t : teams(choice)) if (t.equals(team)) return true;
             return false;
         }
         boolean greek() { return "gre.1".equals(league) || GR_BY_ID.containsKey(id); }
@@ -389,6 +401,7 @@ final class Teams {
         StringBuilder b = new StringBuilder();
         for (String x : ids) { if (b.length() > 0) b.append(','); b.append(x); }
         SharedPreferences.Editor ed = c.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("follow", b.toString());
+        for (String gone : followed(c)) if (!ids.contains(gone)) ed.remove("sports_" + gone);  // an unfollowed club's choice goes with it
         if (justFollowed != null) ed.putString("meta_name_" + justFollowed.id, justFollowed.name).putString("meta_crest_" + justFollowed.id, justFollowed.crest)
             .putString("meta_league_" + justFollowed.id, justFollowed.league).putString("meta_color_" + justFollowed.id, justFollowed.color == null ? "" : justFollowed.color);
         // apply(): every reader is in this process, and SharedPreferences updates its in-memory copy at once
@@ -428,8 +441,74 @@ final class Teams {
         return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("onboarded", false);
     }
 
-    static boolean basketball(Context c) {
-        return c.getSharedPreferences("settings", Context.MODE_PRIVATE).getBoolean("basket", true);
+    // ---------- the sports of a club (SPEC-SPORT-CHOICE) ----------
+    /** A club's choice: football and basketball, football only, basketball only. */
+    static final String BOTH = "both", FC = "fc", BC = "bc";
+
+    static boolean validChoice(String v) { return BOTH.equals(v) || FC.equals(v) || BC.equals(v); }
+
+    /**
+     * What the viewer sees of a club: BC for a basketball-only club (NBA, EuroLeague / EuroCup), FC for a club without
+     * a basketball side, else the club's own choice, else sport_default.
+     */
+    static String sports(Context c, Club k) {
+        if (k.basketOnly()) return BC;
+        if (!k.hasBasket) return FC;
+        SharedPreferences sp = migrated(c);
+        String v = sp.getString("sports_" + k.id, null);
+        return validChoice(v) ? v : sportDefault(c);
+    }
+
+    /** The option a sheet focuses for a new follow (and the choice of a both-sides club with none stored). */
+    static String sportDefault(Context c) {
+        String v = migrated(c).getString("sport_default", BOTH);
+        return validChoice(v) ? v : BOTH;
+    }
+
+    static void setSportDefault(Context c, String choice) {
+        if (validChoice(choice)) migrated(c).edit().putString("sport_default", choice).apply();
+    }
+
+    /** Stores a club's choice (only for clubs with both sides; null removes it, as when the club is unfollowed). */
+    static void setSports(Context c, String id, String choice) {
+        SharedPreferences.Editor ed = migrated(c).edit();
+        if (choice == null) ed.remove("sports_" + id); else if (validChoice(choice)) ed.putString("sports_" + id, choice);
+        ed.apply();
+    }
+
+    /** The settings, once the old global basketball switch has been turned into per-club choices. */
+    private static SharedPreferences migrated(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (!sp.contains("sport_model")) migrateSports(c);
+        return sp;
+    }
+
+    /**
+     * Once (idempotent), before any choice is read: the old switch (pref "basket", on by default) becomes sport_default
+     * and the choice of every followed club with both sides, so nothing changes on screen after an update. The
+     * engine's per-club signatures are rewritten in the new form (Engine.sig) without making the clubs due.
+     */
+    static synchronized void migrateSports(Context c) {
+        SharedPreferences sp = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (sp.contains("sport_model")) return;
+        boolean old = sp.getBoolean("basket", true);
+        String def = old ? BOTH : FC;
+        SharedPreferences.Editor ed = sp.edit().putString("sport_default", def);
+        SharedPreferences eng = c.getSharedPreferences("engine", Context.MODE_PRIVATE);
+        SharedPreferences.Editor ee = eng.edit();
+        for (String id : followed(c)) {
+            Club k = find(c, id);
+            if (k == null) continue;
+            String choice = k.basketOnly() ? BC : !k.hasBasket ? FC : def;
+            if (k.bothSides()) ed.putString("sports_" + id, def);
+            // "true" / "false:US" -> "both" / "fc:US"; a signature of the other value (a switch the engine has not
+            // caught up with) is left as it is, so the club stays due
+            String sig = eng.getString("sig_" + id, null), was = String.valueOf(old);
+            if (sig != null && sig.startsWith(was) && (sig.length() == was.length() || sig.charAt(was.length()) == ':'))
+                ee.putString("sig_" + id, choice + sig.substring(was.length()));
+        }
+        ee.commit();
+        ed.remove("basket").putString("sport_model", "1").commit();
     }
 
     /** TheSportsDB basketball id; table first, then a name lookup remembered for 30 days (only after real answers). */

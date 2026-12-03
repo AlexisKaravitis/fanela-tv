@@ -82,13 +82,13 @@ final class Audit {
             Teams.lookupBasket(c, k);
             Teams.Club kk = Teams.find(c, k.id);
             if (kk != null) k = kk;
-            for (Sources.Result r : Sources.fetch(c, k, true)) {
+            for (Sources.Result r : Sources.fetch(c, k, Teams.BOTH)) {
                 all.addAll(r.list);
                 anyOk |= r.ok;
                 o.println("  source " + r.source + " ok=" + r.ok + " matches=" + r.list.size());
             }
-            if (greece != null) { List<Match> found = greece.discover(all, k, true); if (found != null) all.addAll(found); }
-            for (Watch w : watch) w.apply(all, k, w.fetch(c, k, all, true));
+            if (greece != null) { List<Match> found = greece.discover(all, k, Teams.BOTH); if (found != null) all.addAll(found); }
+            for (Watch w : watch) w.apply(all, k, w.fetch(c, k, all, Teams.BOTH));
             Engine.shareCrests(all);
             Crests.resolve(c, all);
             Crests.fill(c, all);
@@ -108,7 +108,7 @@ final class Audit {
             if (m.comp == null || m.comp.isEmpty()) problems.add("WARN no competition: " + id);
             else if (!I18n.has(m.comp)) problems.add("WARN competition not translated: '" + m.comp + "' in " + id);
             boolean soon = "pre".equals(m.state) && m.start > now && m.start < now + 14L * 86400000L;
-            if (k.mainTeam().equals(m.team) && "pre".equals(m.state) && m.start > now && m.start < now + 30L * 86400000L) next = true;
+            if (k.mainTeam(Teams.BOTH).equals(m.team) && "pre".equals(m.state) && m.start > now && m.start < now + 30L * 86400000L) next = true;
             // the followed club must be on the side the match says it is
             String mine = Badges.key(m.clubHome() ? m.home : m.away), club = Badges.key(k.name);
             String first = club.split(" ")[0];
@@ -144,7 +144,7 @@ final class Audit {
             if ("post".equals(m.state) && !m.hasScore() && !"tsdb".equals(m.source)) problems.add("WARN final without score: " + id);
             if (m.start > now + 2 * 3600000L && ("post".equals(m.state) || "in".equals(m.state))) problems.add("FAIL future match marked " + m.state + ": " + id);
         }
-        if (!next) problems.add("WARN no " + ("BC".equals(k.mainTeam()) ? "basketball" : "football") + " match in the next 30 days");
+        if (!next) problems.add("WARN no " + ("BC".equals(k.mainTeam(Teams.BOTH)) ? "basketball" : "football") + " match in the next 30 days");
         int fails = 0, warns = 0;
         for (String p : problems) { if (p.startsWith("FAIL")) fails++; else warns++; }
         o.println((problems.isEmpty() ? "OK   " : problems.toString().contains("FAIL") ? "FAIL " : "WARN ") + k.id + " " + k.name + " / " + k.gr

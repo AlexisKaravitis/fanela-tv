@@ -56,7 +56,7 @@ final class MatchScreen {
         d.club = k;
         d.colors = ClubLayout.colors(k);
         HomeModel.ClubData cd = h == null ? null : h.club(k.id);
-        d.both = cd != null ? cd.bothSports : k.teams(Teams.basketball(c)).length > 1;
+        d.both = cd != null ? cd.bothSports : k.teams(Teams.sports(c, k)).length > 1;
         d.now = h != null ? h.now : System.currentTimeMillis();
         if (h != null) { d.status = h.status; d.statusText = h.statusText; }
         List<Match> all = h != null ? h.all : new ArrayList<Match>();
@@ -251,7 +251,8 @@ final class MatchScreen {
             float relBl = 185.5f, bigBl = 377.4f, dateBl = 431.5f;
             Match m = d.m;
             if (live || "post".equals(m.state)) {
-                String top = live ? MatchdayModel.liveClock(m) : AppKit.outcomeWord(m.result()).isEmpty() ? AppText.t("full_time")
+                String top = live ? MatchdayModel.liveClock(m) : m.awaiting() ? I18n.detail("AWAITING")
+                    : AppKit.outcomeWord(m.result()).isEmpty() ? AppText.t("full_time")
                     : I18n.t(m.result() > 0 ? "win" : m.result() == 0 ? "draw" : "loss");
                 if (live) rel.setColor(Ui.LIVE_TEXT);
                 AppKit.right(cv, rel, top, 1824, relBl);
@@ -268,7 +269,7 @@ final class MatchScreen {
             AppKit.right(cv, date, AppText.longDate(m.start), 1824, dateBl);
             // where to watch: the rule, the label, the large cell with the channel line, the reasons
             rule(cv, 612);
-            label(cv, MatchFacts.watchable(m) ? AppText.t("where") : AppText.t("full_time"), 96, 665.2f, false);
+            label(cv, MatchFacts.watchable(m) ? AppText.t("where") : m.awaiting() ? I18n.detail("AWAITING") : AppText.t("full_time"), 96, 665.2f, false);
             float wy = 730.05f;
             if (MatchFacts.watchable(m)) {
                 float cw = cell(cv, 96, wy, 1300);
@@ -387,6 +388,8 @@ final class MatchScreen {
                     AppKit.right(cv, sc, i == 0 ? m.hs : m.as, 1824, Ui.baselineTop(Ui.COND_BOLD, Ui.T_SCORE_L, top, 150));
                 }
             }
+            if (m.awaiting())  // over, no result from any feed yet: said so where the score would be
+                AppKit.right(cv, AppKit.text(Ui.MEDIUM, 38, Ui.TXT), I18n.detail("AWAITING"), 1824, 392.3f);
             if (!scored) {  // the when column at y 140
                 Paint big = AppKit.text(Ui.COND_BOLD, Ui.T_DISPLAY_XL, Ui.TXT);
                 big.setLetterSpacing(-0.015f);
@@ -404,7 +407,7 @@ final class MatchScreen {
             sh.setColor(Ui.alpha(Ui.S1, 0.92f));
             cv.drawRoundRect(new RectF(96, 612, 1824, 1026), 28, 28, sh);
             float c1 = 144, c2 = 768, c3 = 1236;
-            label(cv, MatchFacts.watchable(m) ? AppText.t("where") : AppText.t("full_time"), c1, 675.2f, false);
+            label(cv, MatchFacts.watchable(m) ? AppText.t("where") : m.awaiting() ? I18n.detail("AWAITING") : AppText.t("full_time"), c1, 675.2f, false);
             if (MatchFacts.watchable(m)) {
                 cell(cv, c1, 742.05f, 576);
                 List<String> lines = new ArrayList<>();

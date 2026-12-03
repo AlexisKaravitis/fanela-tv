@@ -50,7 +50,8 @@ final class Store {
             handled.add("s24");
             for (Match m : discovered) out.put(m.key, keepProgress(known.get(m.key), m, now));
             for (Match old : known.values())
-                if ("s24".equals(old.source) && !out.containsKey(old.key) && old.start > now - 2 * 86400000L) out.put(old.key, old);
+                // a guide-found game no feed completes stays a week, shown as awaiting its result (Engine.timeStates)
+                if ("s24".equals(old.source) && !out.containsKey(old.key) && old.start > now - 7 * 86400000L) out.put(old.key, old);
         }
         for (Match old : known.values()) if (!handled.contains(old.source) && !out.containsKey(old.key)) out.put(old.key, old);
 
@@ -76,7 +77,7 @@ final class Store {
         for (int i = 0; fs != null && i < fs.length; i++) {
             String n = fs[i].getName();
             if (n.startsWith("c" + club + "_") || n.equals("guide_magenta_" + club + ".json")
-                || n.equals("guide_sofa_" + club + ".json")) fs[i].delete();
+                || n.equals("guide_sofa_" + club + ".json") || n.startsWith("sofa_ev_" + club + "_")) fs[i].delete();
         }
         SharedPreferences cards = c.getSharedPreferences("cards", Context.MODE_PRIVATE);
         SharedPreferences.Editor ed = cards.edit();
@@ -154,11 +155,10 @@ final class Store {
      * "Updated …" and the Settings status, so the two always agree. 0: never.
      */
     static long lastUpdateAll(Context c) {
-        boolean basket = Teams.basketball(c);
         long last = 0;
         for (String id : Teams.followed(c)) {
             Teams.Club k = Teams.get(c, id);
-            for (String team : k == null ? new String[]{"FC"} : k.teams(basket)) last = Math.max(last, lastUpdate(c, id, team));
+            for (String team : k == null ? new String[]{"FC"} : k.teams(Teams.sports(c, k))) last = Math.max(last, lastUpdate(c, id, team));
         }
         return last;
     }

@@ -15,8 +15,10 @@ import org.json.JSONObject;
 /**
  * Fixtures and scores for one followed club. Each fetch reports whether it fully succeeded, so a failing feed keeps
  * its last good matches (Store). Sources: ESPN (football, every competition ESPN covers; the NBA), EuroLeague / EuroCup
- * official API (basketball), TheSportsDB next/last (Greek Basket League / BCL clubs). Missing Greek cup / basketball
- * games are added from the Sport24 TV guide (Guide.discover). The expected channel is set while parsing (Where.guess).
+ * official API (basketball), TheSportsDB next/last (Greek Basket League / BCL clubs). Every official game these miss
+ * (domestic cups and super cups, a league TheSportsDB's free key barely covers, a postponed game ESPN dropped) comes
+ * from SofaScore (SofaFeed), with its result; the Sport24 TV guide (Guide.discover) only when SofaScore has not
+ * answered. The expected channel is set while parsing (Where.guess).
  */
 final class Sources {
     static final class Result {
@@ -27,19 +29,22 @@ final class Sources {
         Result(String s) { source = s; }
     }
 
-    static List<Result> fetch(Context c, Teams.Club k, boolean basket) { return fetch(c, k, basket, null, true); }
+    static List<Result> fetch(Context c, Teams.Club k, String sports) { return fetch(c, k, sports, null, true); }
 
-    /** cached: the stored matches (null: none known); results: ESPN's football results are due (see espn()). */
-    static List<Result> fetch(Context c, Teams.Club k, boolean basket, List<Match> cached, boolean results) {
+    /**
+     * sports: the club's choice (Teams.sports): a side it leaves out is not fetched. cached: the stored matches (null:
+     * none known); results: ESPN's football results are due (see espn()).
+     */
+    static List<Result> fetch(Context c, Teams.Club k, String sports, List<Match> cached, boolean results) {
         List<Result> r = new ArrayList<>();
         if (k.nba()) { r.add(nba(k)); return r; }
-        if (k.euroOnly()) {  // basketball only, whatever the basketball setting says
+        if (k.euroOnly()) {  // basketball only
             if (k.bcComp != null) r.add(euro(k));
             else { Result none = new Result("el"); none.ok = true; r.add(none); }  // in neither competition this season
             return r;
         }
-        r.add(espn(k, cached, results));
-        if (basket && k.hasBasket) {
+        if (k.shows("FC", sports)) r.add(espn(k, cached, results));
+        if (k.shows("BC", sports)) {
             boolean euroGames = false;
             if (k.bcComp != null) { Result e = euro(k); r.add(e); euroGames = !e.list.isEmpty() || !e.ok; }
             String tid = Teams.tsdbBasket(c, k);

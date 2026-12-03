@@ -42,7 +42,8 @@ final class Engine {
     static boolean busy() { return refreshing.get(); }
 
     static boolean liveSource(Match m) {
-        return "espn".equals(m.source) || "el".equals(m.source) || "ec".equals(m.source) || "nba".equals(m.source);
+        return "espn".equals(m.source) || "el".equals(m.source) || "ec".equals(m.source) || "nba".equals(m.source)
+            || "sofa".equals(m.source);
     }
 
     /** Event id without the club, so a match between two followed clubs is one event. */
@@ -96,7 +97,7 @@ final class Engine {
     private static boolean pass(Context c, boolean force, Stop stop) {
         long now = System.currentTimeMillis();
         final Set<String> follow = Teams.followed(c);
-        boolean basket = Teams.basketball(c);
+        Teams.migrateSports(c);  // the old basketball switch as per-club choices, before any signature is compared
         String country = Where.country();
         SharedPreferences sp = c.getSharedPreferences("engine", Context.MODE_PRIVATE);
         SharedPreferences.Editor e0 = sp.edit();  // a club followed again later must be due at once
@@ -113,12 +114,12 @@ final class Engine {
         List<Match> cached = Store.load(c);
         boolean on = screenOn(c);
 
-        // which clubs are due, oldest first (a new follow or a basketball switch makes a club due at once)
+        // which clubs are due, oldest first (a new follow or a change of the club's sports makes it due at once)
         final Map<String, Long> last = new HashMap<>();
         List<String> due = new ArrayList<>();
-        final java.util.Set<String> resign = new java.util.HashSet<>();  // clubs whose country (or basketball) setting changed
+        final java.util.Set<String> resign = new java.util.HashSet<>();  // clubs whose country (or sports) setting changed
         for (String id : follow) {
-            String sig = sig(basket, country);
+            String sig = sig(c, id, country);
             boolean changed = !sig.equals(sp.getString("sig_" + id, null));
             if (changed) resign.add(id);
             long l = sp.getLong("lastFull_" + id, 0);
@@ -143,14 +144,21 @@ final class Engine {
             Teams.Club k = Teams.find(c, id);
             if (k == null) continue;
             try {
-                if (basket) { Teams.resolveEuro(c, k); Teams.lookupBasket(c, k); k = Teams.find(c, id); if (k == null) continue; }
+                // the basketball side's links, for a club whose basketball is shown (a side found later takes sport_default)
+                if (k.shows("BC", Teams.sports(c, k)) || !k.hasBasket && !Teams.FC.equals(Teams.sportDefault(c))) {
+                    Teams.resolveEuro(c, k); Teams.lookupBasket(c, k); k = Teams.find(c, id); if (k == null) continue;
+                }
+                String sports = Teams.sports(c, k);
                 boolean askResults = force || resign.contains(id) || resultsDue(cached, id, sp.getLong("res_" + id, 0), now);
-                List<Sources.Result> rs = Sources.fetch(c, k, basket, cached, askResults);
+                List<Sources.Result> rs = Sources.fetch(c, k, sports, cached, askResults);
+                // every official game the primary feeds miss (domestic cups, a postponed game ESPN dropped), and the
+                // results they never give: before the guide is searched, so a game SofaScore lists is not "discovered"
+                try { rs.add(SofaFeed.fetch(c, k, sports, rs, cached)); } catch (Throwable ignored) { }
                 List<Match> known = new ArrayList<>(cached);
                 for (Sources.Result r : rs) known.addAll(r.list);
                 List<Object> ls = new ArrayList<>();
-                for (Watch w : watch) ls.add(w.fetch(c, k, known, basket));
-                List<Match> found = greece == null ? null : greece.discover(known, k, basket);
+                for (Watch w : watch) ls.add(w.fetch(c, k, known, sports));
+                List<Match> found = greece == null ? null : greece.discover(known, k, sports);
                 clubs.add(k); results.add(rs); listings.add(ls); founds.add(found);
             } catch (Throwable ignored) { }  // one club's failure never stops the others
         }
@@ -170,9 +178,10 @@ final class Engine {
                     for (int w = 0; w < watch.size(); w++) watch.get(w).apply(all, k, listings.get(i).get(w));
                     if (!Where.greek(country))  // a kept match (found earlier in a Greek guide) still showing a Greek channel
                         for (Match m : all) if (k.id.equals(m.club) && m.channelKnown && !Where.plain(m)) Where.guess(m);
-                    if (!k.shows("BC", basket)) {
+                    String sports = Teams.sports(c, k);  // a side the club's choice leaves out keeps no match
+                    if (k.teams(sports).length < 2) {
                         List<Match> keep = new ArrayList<>();
-                        for (Match m : all) if (!(k.id.equals(m.club) && "BC".equals(m.team))) keep.add(m);
+                        for (Match m : all) if (!(k.id.equals(m.club) && !k.shows(m.team, sports))) keep.add(m);
                         all = keep;
                     }
                 } catch (Throwable ignored) { }
@@ -190,8 +199,11 @@ final class Engine {
         for (int i = 0; i < clubs.size(); i++) {  // only clubs whose feeds answered (offline: retry on the next job)
             boolean ok = false;
             boolean res = false;
-            for (Sources.Result r : results.get(i)) { ok |= r.ok; res |= r.results; }
-            if (ok) ed.putLong("lastFull_" + clubs.get(i).id, now).putString("sig_" + clubs.get(i).id, sig(basket, country));
+            for (Sources.Result r : results.get(i)) {
+                if (!"sofa".equals(r.source)) ok |= r.ok;  // the gap filler alone never counts as the club's update
+                res |= r.results;
+            }
+            if (ok) ed.putLong("lastFull_" + clubs.get(i).id, now).putString("sig_" + clubs.get(i).id, sig(Teams.sports(c, clubs.get(i)), country));
             if (res) ed.putLong("res_" + clubs.get(i).id, now);
             answered |= ok;
         }
@@ -202,8 +214,16 @@ final class Engine {
         return true;
     }
 
-    /** What a club's last fetch depended on: a change makes it due at once (Greece keeps the old value). */
-    static String sig(boolean basket, String country) { return Where.greek(country) ? basket + "" : basket + ":" + country; }
+    /**
+     * What a club's last fetch depended on: the club's sports (Teams.sports) and, outside Greece, the country. A change
+     * makes that club due at once ("both", "fc:US").
+     */
+    static String sig(String sports, String country) { return Where.greek(country) ? sports : sports + ":" + country; }
+
+    private static String sig(Context c, String id, String country) {
+        Teams.Club k = Teams.find(c, id);
+        return sig(k == null ? Teams.FC : Teams.sports(c, k), country);
+    }
 
     /**
      * The club's 15-minute tier: a match within about 6 h (kick-off soon, being played, or put off), or one that ended
@@ -305,7 +325,8 @@ final class Engine {
             Match n;
             if (fetched.containsKey(ev)) n = fetched.get(ev);
             else {
-                n = "espn".equals(m.source) ? Sources.espnLive(m, boards) : "nba".equals(m.source) ? Sources.nbaLive(m, boards) : Sources.euroLive(m);
+                n = "espn".equals(m.source) ? Sources.espnLive(m, boards) : "nba".equals(m.source) ? Sources.nbaLive(m, boards)
+                    : "sofa".equals(m.source) ? SofaFeed.live(m) : Sources.euroLive(m);
                 fetched.put(ev, n);
             }
             if (n == null) continue;
@@ -329,7 +350,7 @@ final class Engine {
                             Match cur = all.get(i), x = cur.copy();
                             x.state = u.state; x.hs = u.hs; x.as = u.as; x.detail = u.detail; x.quarter = u.quarter;
                             x.clubWon = u.clubWon; x.pens = u.pens; x.seenLiveAt = Math.max(cur.seenLiveAt, u.seenLiveAt);
-                            if ("espn".equals(cur.source) && !u.tbd) { x.start = u.start; x.tbd = false; }  // never a placeholder over a known time
+                            if (("espn".equals(cur.source) || "sofa".equals(cur.source)) && !u.tbd) { x.start = u.start; x.tbd = false; }  // never a placeholder over a known time
                             Match next = Store.keepProgress(cur, x, now);
                             if (worthSaving(cur, next)) { all.set(i, next); changed = true; }  // the same card: no write, no redraw
                         }
@@ -348,7 +369,12 @@ final class Engine {
         return now < m.start + 3 * 3600000L + 15 * 60000L;
     }
 
-    /** Clock-based states for games without a live feed, and live states the feed never closed. */
+    /**
+     * Clock-based states for games without a live feed, and live states the feed never closed. A game that is over by
+     * the clock and that no feed has given a result for is "post" with detail AWAITING and no score: shown among the
+     * results as awaiting its score (never a made-up final, never dropped). That holds for every source: a guide-found
+     * game, a TheSportsDB game without a final score, a fixture a live feed left "pre" (a TBA one once its day is over).
+     */
     static void timeStates(List<Match> all, long now) {
         for (Match m : all) {
             if ("SUSPENDED".equals(m.detail)) {  // stays suspended until a feed reports a result or a new date
@@ -356,9 +382,18 @@ final class Engine {
                 continue;
             }
             if (!liveSource(m) && !m.tbd && ("pre".equals(m.state) || "in".equals(m.state))) {
-                if (now >= m.start + 6 * 3600000L) { m.state = "post"; if (!"tsdb".equals(m.source) || !m.hasScore()) { m.hs = null; m.as = null; } m.detail = "FT"; }
+                if (now >= m.start + 6 * 3600000L) {
+                    m.state = "post";
+                    if (!"tsdb".equals(m.source) || !m.hasScore()) { m.hs = null; m.as = null; }
+                    m.detail = m.hasScore() ? "FT" : "AWAITING";
+                }
                 else if (now >= m.start + 135 * 60000L) { m.state = "in"; m.detail = "AWAITING"; }
                 else if (now >= m.start && !m.hasScore()) { m.state = "in"; m.detail = "IN_PROGRESS"; }
+            }
+            // a fixture still "pre" long after kick-off (a live feed that never said more; a TBA game once its day is
+            // over): awaiting its result, not a coming game, and not gone
+            if ("pre".equals(m.state) && now >= m.start + (m.tbd ? 36 : 6) * 3600000L) {
+                m.state = "post"; m.hs = null; m.as = null; m.detail = "AWAITING"; m.clubWon = 9;
             }
             if (liveSource(m) && "in".equals(m.state) && now > m.start + 5 * 3600000L && now - m.seenLiveAt > 30 * 60000L) {
                 m.state = "post";

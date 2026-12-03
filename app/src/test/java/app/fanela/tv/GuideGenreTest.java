@@ -108,7 +108,7 @@ public class GuideGenreTest {
         Teams.Club k = new Teams.Club();
         k.id = "999"; k.name = "Grand"; k.gr = "Γκραν Πρι"; k.hasBasket = true;
         assertTrue("the name alone would match", Guide.firstTeam("Formula 1 2026 - Γκραν Πρι Σάο Πάουλο", k.gr));
-        assertTrue(Guide.discover(new ArrayList<Match>(), air, k, true).isEmpty());
+        assertTrue(Guide.discover(new ArrayList<Match>(), air, k, Teams.BOTH).isEmpty());
         for (String team : new String[]{"FC", "BC"}) {
             Match m = new Match();
             m.club = k.id; m.team = team; m.home = "Grand"; m.away = "Σάο Πάουλο"; m.clubIsHome = true; m.state = "pre";

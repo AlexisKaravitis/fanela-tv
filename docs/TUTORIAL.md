@@ -14,8 +14,9 @@ The first time you open Fanela it asks three things, from the top.
    and which leagues come first. In a country Fanela has no TV partners for, you still get fixtures and scores.
 3. **Your clubs.** A row of leagues sits above the clubs, football first, then basketball: your own country's league,
    the three UEFA cups, then the rest. Rest on a league for a moment, or press **OK**, to see its clubs. Press **OK**
-   on each club you follow; a tick shows it's selected, and **OK** again removes it. The badge on a league is how
-   many of its clubs you follow.
+   on each club you follow; a tick shows it's selected. For a club with both a football and a basketball team, Fanela
+   asks which games you want: **Football and basketball**, **Football only** or **Basketball only** (press **OK** on
+   the club again to change it or to stop following). The badge on a league is how many of its clubs you follow.
 
 ![First start](screenshots/first-start.png)
 
@@ -134,7 +135,8 @@ is at the top right. Then press **OK**.
 
   ![Choosing a country](screenshots/country.png)
 
-- **Basketball.** On by default. Turn it off if you only want football.
+- **Football and basketball.** Shown when you follow a club with both teams: the list of those clubs, where **OK**
+  switches each one between both sports, football only and basketball only.
 - **Home-screen rows.** Puts a row for each club on the TV's home screen (see section 6). If the TV is hiding one of
   them, it's listed right under this switch with an **Add** button. On TVs whose home screen doesn't show rows, such
   as Google TV, this line says so.

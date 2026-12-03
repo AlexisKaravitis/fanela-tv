@@ -180,7 +180,7 @@ final class MatchdayModel {
         Row r = new Row(d.club.id, d);
         if (d.kind == HomeModel.Kind.LOADING) { r.loading = true; return r; }
         List<Match> results = new ArrayList<>();
-        for (Match m : all) if (HomeModel.of(m, d.club.id, teams) && "post".equals(m.state) && m.hasScore() && m.start <= now) results.add(m);
+        for (Match m : all) if (HomeModel.of(m, d.club.id, teams) && m.listedResult() && m.start <= now) results.add(m);
         Collections.sort(results, NEWEST);
         if (results.size() > RESULTS) results = new ArrayList<>(results.subList(0, RESULTS));
         Collections.reverse(results);
@@ -310,7 +310,7 @@ final class MatchdayModel {
     /** The eyebrow's lead word: "Up next", "Later", "Full time", "Postponed"; "" live (the LIVE pill leads). */
     static String lead(Item it) {
         if (it.live()) return "";
-        if (it.result()) return AppText.t("full_time");
+        if (it.result()) return it.m != null && it.m.awaiting() ? I18n.detail("AWAITING") : AppText.t("full_time");
         if (it.off()) return I18n.detail(it.m.detail);
         return AppText.t(it.next ? "up_next" : "later");
     }

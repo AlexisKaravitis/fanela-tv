@@ -284,7 +284,7 @@ final class ClubHero extends AppViews.Cell {
     // ---------- nothing to show ----------
     private void nothing(Canvas cv) {
         Paint eb = AppKit.caps(Ui.MEDIUM, Ui.T_EYEBROW, eyebrowInk(), Ui.TRACK_EYEBROW);
-        cv.drawText(Cards.caps(data.club.heading()), L - AppKit.lead(eb), 53.1f, eb);
+        cv.drawText(Cards.caps(data.club.heading(Teams.sports(getContext(), data.club))), L - AppKit.lead(eb), 53.1f, eb);
         if (mine != null) mine.draw(cv, L + 98, 82.55f + 98, null);
         Paint tp = AppKit.text(Ui.COND_BOLD, Ui.T_TITLE, ink);
         String title = data.club.label();

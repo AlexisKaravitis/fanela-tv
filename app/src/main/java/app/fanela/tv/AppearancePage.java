@@ -407,12 +407,11 @@ final class AppearancePage {
         String fav = Teams.favourite(c);
         if (fav != null) order.add(fav);
         for (String id : Teams.followed(c)) if (!order.contains(id)) order.add(id);
-        boolean basket = Teams.basketball(c);
         for (String id : order) {
             Teams.Club k = Teams.find(c, id);  // as the home screen and the refresh find it
             if (k == null) continue;
             Match best = null;
-            for (String team : k.teams(basket)) {
+            for (String team : k.teams(Teams.sports(c, k))) {
                 Match m = Cards.pickNow(all, id, team, now);
                 if (m == null) continue;
                 if (best == null || Cards.live(m) && !Cards.live(best) || !Cards.live(best) && m.start < best.start) best = m;

@@ -96,7 +96,7 @@ final class I18n {
         p("uefa.europa.conf_qual", "Conference League · προκρ.", "Conference League · qual."); p("uefa.super_cup", "UEFA Super Cup", "UEFA Super Cup");
         p("club.friendly", "Φιλικό", "Friendly"); p("euroleague", "EuroLeague", "EuroLeague"); p("euroleague.po", "EuroLeague · Playoffs", "EuroLeague · Playoffs");
         p("euroleague.ff", "EuroLeague · Final Four", "EuroLeague · Final Four"); p("euroleague.pi", "EuroLeague · Play-In", "EuroLeague · Play-In");
-        p("eurocup", "EuroCup", "EuroCup"); p("gbl", "Basket League", "Basket League"); p("esp.acb", "Liga Endesa", "Liga Endesa"); p("ita.lba", "Lega Basket", "Lega Basket"); p("tur.bsl", "Basketbol Süper Ligi", "Basketbol Süper Ligi"); p("ger.bbl", "BBL", "BBL"); p("fra.proa", "Betclic Élite", "Betclic Élite"); p("aba", "ABA Liga", "ABA Liga"); p("gbl.cup", "Κύπελλο μπάσκετ", "Basketball Cup");
+        p("eurocup", "EuroCup", "EuroCup"); p("gbl", "Basket League", "Basket League"); p("esp.acb", "Liga Endesa", "Liga Endesa"); p("ita.lba", "Lega Basket", "Lega Basket"); p("tur.bsl", "Basketbol Süper Ligi", "Basketbol Süper Ligi"); p("ger.bbl", "BBL", "BBL"); p("fra.proa", "Betclic Élite", "Betclic Élite"); p("aba", "ABA Liga", "ABA Liga"); p("gbl.cup", "Κύπελλο μπάσκετ", "Basketball Cup"); p("gbl.super_cup", "Super Cup μπάσκετ", "Basketball Super Cup");
         p("bcl", "Basketball Champions League", "Basketball Champions League"); p("fiba.europe_cup", "FIBA Europe Cup", "FIBA Europe Cup");
         // leagues outside Greece (ESPN slugs) and their usual cups
         p("eng.1", "Premier League", "Premier League"); p("esp.1", "LaLiga", "LaLiga"); p("ita.1", "Serie A", "Serie A");
@@ -164,7 +164,21 @@ final class I18n {
         p("clubs", "Οι ομάδες σου", "Your clubs");
         p("clubs_hint", "Πάτα OK σε μια ομάδα για να την ακολουθήσεις ή να την αφήσεις.", "Press OK on a club to follow or unfollow it.");
         p("options", "Επιλογές", "Options"); p("language", "Γλώσσα · Language", "Language · Γλώσσα"); p("language_plain", "Γλώσσα · Language", "Language"); p("lang_value", "Ελληνικά", "English");
-        p("basketball", "Μπάσκετ", "Basketball"); p("basketball_hint", "Δείξε και τους αγώνες μπάσκετ των ομάδων", "Also show the clubs' basketball games");
+        // football, basketball or both, per club (SPEC-SPORT-CHOICE 4.4, 6, 8)
+        p("sport_q", "Ποιους αγώνες θέλεις να βλέπεις;", "Which games do you want to see?");
+        p("sport_both", "Ποδόσφαιρο και μπάσκετ", "Football and basketball");
+        p("sport_fc", "Μόνο ποδόσφαιρο", "Football only"); p("sport_bc", "Μόνο μπάσκετ", "Basketball only");
+        p("sport_stop", "Να μην την ακολουθώ πια", "Stop following");
+        p("sport_hint", "Το αλλάζεις όποτε θες: πάτα OK στην ομάδα.", "Change it any time: press OK on the club.");
+        p("sports_row", "Ποδόσφαιρο και μπάσκετ", "Football and basketball");
+        p("sports_row_hint", "Για κάθε ομάδα που έχει και τα δύο, διάλεξε ποιους αγώνες βλέπεις",
+            "For each club that plays both, choose which games you see");
+        p("sports_count_one", "%d ομάδα", "%d club"); p("sports_count", "%d ομάδες", "%d clubs");
+        p("sports_intro", "Οι ομάδες που ακολουθείς και έχουν και τα δύο. Πάτα OK σε μια ομάδα για να αλλάξεις τι βλέπεις.",
+            "Clubs you follow that play both. Press OK on a club to change what you see.");
+        p("sport_v_both", "Και τα δύο", "Both"); p("sport_v_fc", "Ποδόσφαιρο", "Football"); p("sport_v_bc", "Μπάσκετ", "Basketball");
+        p("plays_both", "Έχει ποδόσφαιρο και μπάσκετ", "Plays football and basketball");
+        p("following_club", "Ακολουθείς: %s", "Following %s");
         p("rows", "Σειρές στην αρχική οθόνη", "Home-screen rows");
         p("rows_hint", "Μια σειρά για κάθε ομάδα στην αρχική οθόνη της τηλεόρασης", "A row for each club on the TV's home screen");
         p("rows_hint_sports", "Μια σειρά για κάθε ομάδα και άθλημα στην αρχική οθόνη της τηλεόρασης",
@@ -242,7 +256,7 @@ final class I18n {
     private static final Map<String, String> ABROAD = new HashMap<>();
     static {
         ABROAD.put("gre.1", "Greek Super League"); ABROAD.put("gbl", "Greek Basket League");
-        ABROAD.put("gbl.cup", "Greek Basketball Cup");
+        ABROAD.put("gbl.cup", "Greek Basketball Cup"); ABROAD.put("gbl.super_cup", "Greek Basketball Super Cup");
     }
 
     // ---------- team names ----------
@@ -259,7 +273,8 @@ final class I18n {
             {"Larissa", "Λάρισα"}, {"AEL Larissa", "ΑΕΛ"}, {"AEL", "ΑΕΛ"}, {"Maroussi", "Μαρούσι"}, {"Peristeri", "Περιστέρι"},
             {"Promitheas Patras", "Προμηθέας"}, {"Promitheas", "Προμηθέας"}, {"Kolossos Rodou", "Κολοσσός"}, {"Kolossos", "Κολοσσός"},
             {"Lavrio", "Λαύριο"}, {"Karditsa", "Καρδίτσα"}, {"ASK Karditsas", "Καρδίτσα"}, {"Panionios", "Πανιώνιος"}, {"Apollon Patras", "Απόλλων Π."},
-            {"Mykonos", "Μύκονος"}, {"Vikos Falcons", "Βίκος"}, {"Doxa Lefkadas", "Δόξα Λευκάδας"}, {"Psychiko", "Ψυχικό"},
+            {"Mykonos", "Μύκονος"}, {"AO Mykonou", "Μύκονος"}, {"Karditsa Iaponiki", "Καρδίτσα"},
+            {"Vikos", "Βίκος"}, {"Marko", "Μαρκό"}, {"AEL Novibet", "ΑΕΛ"}, {"Vikos Falcons", "Βίκος"}, {"Doxa Lefkadas", "Δόξα Λευκάδας"}, {"Psychiko", "Ψυχικό"},
             {"Panathinaikos AKTOR", "Παναθηναϊκός"}, {"Aris Midea", "Άρης"}, {"Kolossos H Hotels", "Κολοσσός"}, {"Elefsina", "Ελευσίνα"},
             {"Rethymno", "Ρέθυμνο"}, {"Ifaistos Limnou", "Ήφαιστος Λήμνου"}, {"Iraklis BC", "Ηρακλής"}, {"PAS Giannina", "ΠΑΣ Γιάννινα"}, {"Ionikos", "Ιωνικός"},
             {"Apollon Smyrnis", "Απόλλων Σμ."}, {"Xanthi", "Ξάνθη"}, {"Ergotelis", "Εργοτέλης"}, {"Chania", "Χανιά"},

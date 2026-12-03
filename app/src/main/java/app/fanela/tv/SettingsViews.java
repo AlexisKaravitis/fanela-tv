@@ -422,12 +422,18 @@ final class SettingsViews {
      * A club tile (222 x 250, radius 24): the crest on an ivory squircle (116, radius 32; crest 88) over the name (28
      * Medium, two lines). Followed: a tile tinted with the club colour and the check badge. Focused: ring + 1.04.
      * Until its crest is on the TV the squircle carries the club's monogram (AppArt.monogram: the one placeholder,
-     * never an empty squircle); the crest crossfades in over it (160 ms) when it arrives.
+     * never an empty squircle); the crest crossfades in over it (160 ms) when it arrives. A followed club with both
+     * sides carries the sport marks in its top-left corner (SPEC-SPORT-CHOICE 5): football over basketball, each
+     * bright when chosen and dim when not; they fade in and out with the follow (120 ms).
      */
     static final class ClubTile extends AppViews.Cell {
         static final float W = 222, H = 250;
         final Teams.Club club;
         boolean on;
+        /** The club's choice the marks show (Teams.sports), null for no marks; drawn as long as they fade out. */
+        private String sports, drawn;
+        private float marks;
+        private android.animation.ValueAnimator markFade;
         Bitmap crest;
         /** The crest's crossfade over the monogram (0: the monogram, 1: the crest). */
         private float appear = 1;
@@ -466,7 +472,32 @@ final class SettingsViews {
             describe();
         }
 
-        void describe() { setContentDescription(club.label() + ", " + I18n.t(on ? "following" : "not_following")); }
+        /**
+         * The marks: the club's choice, or null for none (not followed, one sport). animate: a 120 ms fade when they
+         * come or go; a change of choice is drawn at once.
+         */
+        void sports(String choice, boolean animate) {
+            sports = choice;
+            if (choice != null) drawn = choice;
+            float to = choice == null ? 0 : 1;
+            if (markFade != null) markFade.cancel();
+            if (!animate || !isShown() || marks == to) { marks = to; describe(); invalidate(); return; }
+            markFade = android.animation.ValueAnimator.ofFloat(marks, to);
+            markFade.setDuration(Ui.SWAP_MS);
+            markFade.addUpdateListener(new android.animation.ValueAnimator.AnimatorUpdateListener() {
+                public void onAnimationUpdate(android.animation.ValueAnimator a) { marks = (float) a.getAnimatedValue(); invalidate(); }
+            });
+            markFade.start();
+            describe();
+        }
+
+        /** "Olympiacos, Following, football only"; not followed with both sides: "…, Not following. Plays football and basketball". */
+        void describe() {
+            String d = club.label() + ", " + I18n.t(on ? "following" : "not_following");
+            if (on && sports != null) d += ", " + SportSheet.words(sports).toLowerCase(I18n.locale());
+            else if (!on && club.bothSides()) d += ". " + I18n.t("plays_both");
+            setContentDescription(d);
+        }
 
         @Override float radius() { return 24 * getScaleX(); }
         @Override RectF shape() { return new RectF(0, 0, w() * getScaleX(), h() * getScaleY()); }
@@ -499,6 +530,10 @@ final class SettingsViews {
             for (int i = 0; i < name.size(); i++)
                 AppKit.centre(cv, t, name.get(i), W / 2, Ui.baselineTop(Ui.MEDIUM, 28, top + 116 + 18 + i * lh, lh));
             if (on) checkBadge(cv, W - 14 - 22, 14 + 22, 44);
+            if (marks > 0 && drawn != null) {  // fixed slots in the 53 px margin left of the squircle
+                AppKit.sport(cv, "FC", 30, 32, 26, Ui.alpha(0xFFFFFFFF, (Teams.BC.equals(drawn) ? 0.26f : 0.92f) * marks));
+                AppKit.sport(cv, "BC", 30, 66, 26, Ui.alpha(0xFFFFFFFF, (Teams.FC.equals(drawn) ? 0.26f : 0.92f) * marks));
+            }
         }
     }
 

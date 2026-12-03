@@ -99,7 +99,7 @@ final class Sofa {
      * Greek channels of a club's matches in the next week, as guide airings (title "Home – Away", English names).
      * Cached per club for TTL; nothing is fetched when the club has no match soon.
      */
-    static List<Guide.Airing> airings(Context c, Teams.Club k, List<Match> known, boolean basket) {
+    static List<Guide.Airing> airings(Context c, Teams.Club k, List<Match> known, String sports) {
         if (!BuildConfig.GUIDES) return new ArrayList<>();
         String file = "guide_sofa_" + k.id + ".json";
         long[] at = {0};
@@ -113,11 +113,14 @@ final class Sofa {
         List<Guide.Airing> out = new ArrayList<>();
         boolean answered = false;
         Map<Long, String> names = null;
-        for (String sport : basket && k.hasBasket ? new String[]{"Football", "Basketball"} : new String[]{"Football"}) {
+        for (String team : k.teams(sports)) {  // the sides the club's choice shows (Teams.sports)
+            String sport = "BC".equals(team) ? "Basketball" : "Football";
             long id = teamId(c, k.name, sport);
             if (id <= 0) continue;
             try {
-                JSONArray ev = new JSONObject(Net.http(API + "team/" + id + "/events/next/0")).optJSONArray("events");
+                // the list SofaFeed fetched a moment ago in the same pass, when it is fresh: one request fewer
+                JSONArray ev = SofaFeed.cachedNext(c, k.id, "Basketball".equals(sport) ? "BC" : "FC", id, TTL);
+                if (ev == null) ev = new JSONObject(Net.http(API + "team/" + id + "/events/next/0")).optJSONArray("events");
                 answered = true;
                 for (int i = 0; ev != null && i < ev.length(); i++) {
                     JSONObject e = ev.getJSONObject(i);

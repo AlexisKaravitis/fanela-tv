@@ -18,7 +18,8 @@ import org.json.JSONObject;
  * Exact channel for each match from two live TV guides, cached on disk for an hour:
  *  1. MagentaTV's guide search, per club name (channel number + logo, e.g. Magenta Sport 1 League · 301)
  *  2. Sport24's sports guide (tv.24media.gr), shared by all clubs: every Greek channel incl. ΣΠΟΡ FM TV / ERT; also used
- *     to discover cup / basketball games the fixture feeds miss, and to correct their times.
+ *     to correct weak feeds' times, and to discover cup / basketball games no feed lists when SofaScore (SofaFeed) has
+ *     not answered: a guide lists airings, never results, so such a game ends as "awaiting result" (Engine.timeStates).
  */
 final class Guide {
     static final class Airing {
@@ -301,7 +302,7 @@ final class Guide {
     }
 
     /** Cup / basketball games of one club that no fixture feed returned, from Sport24's listing. */
-    static List<Match> discover(List<Match> known, List<Airing> sp, Teams.Club k, boolean basket) {
+    static List<Match> discover(List<Match> known, List<Airing> sp, Teams.Club k, String sports) {
         List<Match> out = new ArrayList<>();
         long now = System.currentTimeMillis();
         String clubGr = k.gr;
@@ -311,7 +312,7 @@ final class Guide {
             String tag = Cards.key(a.tag);
             boolean bc = "Basketball".equals(a.genre), fc = "Football".equals(a.genre);
             if (!bc && !fc) continue;
-            if (bc && (!basket || !k.hasBasket)) continue;
+            if (!k.shows(bc ? "BC" : "FC", sports)) continue;  // a side the club's choice leaves out (Teams.sports)
             if (bc && k.bcComp != null && (tag.contains("EUROLEAGUE") || tag.contains("EUROCUP"))) continue;  // own API
             // football: only the Greek Cup (ESPN has everything else); never Cyprus' cup
             if (fc && (!tag.contains("ΚΥΠΕΛΛΟ") || tag.contains("ΚΥΠΡ") || !(tag.contains("ΕΛΛΑΔ") || tag.contains("BETSSON")))) continue;
