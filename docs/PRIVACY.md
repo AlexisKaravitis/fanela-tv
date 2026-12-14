@@ -28,6 +28,11 @@ and it doesn't use your location. The country is one you choose in Settings, sta
 **Home-screen rows (Android TV only):** if you turn them on, Fanela gives the TV's home screen pictures of match
 cards to display. They stay on the TV.
 
+**Second-half alert:** if you turn it on, Fanela checks the score of your club's match during half-time, from the
+same sports sources as above and only while the TV is on, and draws a small card over the screen when the second half
+is about to start and when it has started. The "display over other apps" permission it asks for only lets it draw
+that card: Fanela can't see what is on the screen or which app you are using.
+
 **Children:** Fanela is a general-audience app and doesn't knowingly collect information from anyone.
 
 **Changes:** if this policy changes, the new version will be in the app (Settings > Privacy) and on this page.

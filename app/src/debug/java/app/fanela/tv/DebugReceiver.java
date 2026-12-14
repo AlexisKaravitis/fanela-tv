@@ -35,12 +35,66 @@ import java.util.concurrent.Executors;
  *     both; without it the clubs are left as they are. Then refreshes.
  *   ... -a app.fanela.tv.SPORT_DUMP  logs (tag Fanela, "sport_dump") the sport prefs, the engine's timestamps and a
  *     summary of files/events1.json: one line per event, one per session or bout; also written to files/sport_dump.txt.
+ *   ... -a app.fanela.tv.HALFTIME --es mode sample|soon|started  puts the second-half card up now (the sample game).
+ *   ... -a app.fanela.tv.HALFTIME --es mode game  a rehearsal: the alert on, a test game that kicked off 47 minutes ago
+ *     (the sample game's clubs) in the store, and the watcher started. Then script its feed:
+ *     --es mode feed --es detail HT [--el breakAgo 830000] (the break, begun that long ago by the feed's clock),
+ *     --es detail 46' (the restart), --es detail FT; --es mode end takes the test game away; --es mode dump logs
+ *     the watcher's state (tag Fanela, "halftime").
  *   ... -a app.fanela.tv.AUDIT    checks every Super League club's data (files/audit.txt, see Audit).
  *   ... -a app.fanela.tv.AUDIT --es country GB --es leagues eng.1,uefa.champions [--es max 6]
  *     the same for other leagues and a viewer's country: files/audit_GB.txt.
  */
 public class DebugReceiver extends BroadcastReceiver {
     private static final ExecutorService ONE = Executors.newSingleThreadExecutor();
+
+    /** HALFTIME: the card now, or a rehearsal game with a scripted feed for the watcher (see the class comment). */
+    private static void halftime(final Context app, String mode, String detail, long breakAgo, boolean bc) {
+        if (mode == null) return;
+        long now = System.currentTimeMillis();
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        if (mode.matches("sample|soon|started")) {
+            final Match m = HalftimeCard.sample(app);
+            if (m == null) { android.util.Log.w("Fanela", "halftime: nothing followed"); return; }
+            final HalftimeCard.Art art = HalftimeCard.Art.of(app, m);
+            final Halftime.Show s = "soon".equals(mode) ? Halftime.Show.SOON : "started".equals(mode) ? Halftime.Show.STARTED : Halftime.Show.NONE;
+            main.post(new Runnable() { public void run() { HalftimeCard.show(app, m, s, art); } });
+        } else if ("game".equals(mode)) {
+            Match m = HalftimeCard.sample(app);
+            if (m == null) { android.util.Log.w("Fanela", "halftime: nothing followed"); return; }
+            // --es team BC: a basketball game at the end of Q2
+            m.key = m.club + "|test:" + (now / 1000); m.source = "test"; m.team = bc ? "BC" : "FC";
+            m.start = now - (bc ? 62 : 47) * 60000L; m.tbd = false; m.state = "in"; m.detail = bc ? "Q2" : "45'+2'";
+            m.hs = bc ? "41" : "1"; m.as = bc ? "38" : "0";
+            synchronized (Store.class) {
+                java.util.List<Match> all = Store.load(app);
+                java.util.Iterator<Match> it = all.iterator();
+                while (it.hasNext()) if (it.next().key.contains("|test:")) it.remove();
+                all.add(m);
+                Store.save(app, all);
+            }
+            HalftimeWatch.fakeDetail = m.detail; HalftimeWatch.fakeBreakFrom = 0;
+            app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean(HalftimeWatch.PREF, true).commit();
+            HalftimeWatch.arm(app);
+        } else if ("feed".equals(mode) && detail != null) {
+            HalftimeWatch.fakeDetail = detail;
+            HalftimeWatch.fakeBreakFrom = breakAgo > 0 ? now - breakAgo : 0;
+            HalftimeService.start(app);  // look now rather than at the next poll
+        } else if ("end".equals(mode)) {
+            synchronized (Store.class) {
+                java.util.List<Match> all = Store.load(app);
+                java.util.Iterator<Match> it = all.iterator();
+                while (it.hasNext()) if (it.next().key.contains("|test:")) it.remove();
+                Store.save(app, all);
+            }
+            HalftimeWatch.fakeDetail = null;
+            app.getSharedPreferences("halftime_watch", Context.MODE_PRIVATE).edit().clear().commit();
+            HalftimeWatch.arm(app);
+        }
+        if (mode.matches("dump|game|feed|end"))
+            for (java.util.Map.Entry<String, String> e : HalftimeService.dump(app).entrySet())
+                android.util.Log.i("Fanela", "halftime " + e.getValue().replace('\t', ' '));
+    }
 
     @Override public void onReceive(final Context c, Intent i) {
         final String action = i.getAction(), club = i.getStringExtra("club"), lang = i.getStringExtra("lang");
@@ -77,6 +131,8 @@ public class DebugReceiver extends BroadcastReceiver {
                         ? new String[]{Appearance.SIGNATURE, Appearance.CLEAN, Appearance.KIT, Appearance.TICKET, Appearance.CLASH, "legacy"} : new String[]{style};
                     Fixtures.prefetch(app);  // the crests and logos it draws, so it is complete on a fresh device
                     for (String st : styles) if (st.matches("[a-z]{1,16}")) Fixtures.render(app, st, l, scores);
+                } else if ("app.fanela.tv.HALFTIME".equals(action)) {
+                    halftime(app, i.getStringExtra("mode"), i.getStringExtra("detail"), i.getLongExtra("breakAgo", 0), "BC".equals(i.getStringExtra("team")));
                 } else if ("app.fanela.tv.SCENARIO".equals(action)) {
                     String name = i.getStringExtra("name");
                     File done = new File(app.getFilesDir(), "scenario/DONE");

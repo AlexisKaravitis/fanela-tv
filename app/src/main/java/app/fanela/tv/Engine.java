@@ -83,6 +83,7 @@ final class Engine {
             refreshing.set(false);
         }
         if (again.get() && !stop.set) return refresh(c, false, stop);  // a request that arrived just as we released the lock
+        try { HalftimeWatch.arm(c); } catch (Throwable ignored) { }  // the second-half watcher, for the games as they now stand
         return all;
     }
 

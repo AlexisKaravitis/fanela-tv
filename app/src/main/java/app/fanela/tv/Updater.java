@@ -7,9 +7,9 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Background schedule. Only needed for the home-screen rows: a 15-minute job keeps them current (the engine decides
- * per club whether anything is due, so most runs do nothing). Without rows the app updates when it is opened, and
- * nothing runs in the background at all.
+ * Background schedule. Only needed for the home-screen rows or the second-half alert: a 15-minute job keeps them
+ * current (the engine decides per club whether anything is due, so most runs do nothing). Without either the app
+ * updates when it is opened, and nothing runs in the background at all.
  */
 final class Updater {
     static final int JOB_PERIODIC = 1, JOB_NOW = 2;
@@ -19,7 +19,8 @@ final class Updater {
         JobScheduler js = (JobScheduler) c.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         if (js == null) return;
         SharedPreferences sp = c.getSharedPreferences("engine", Context.MODE_PRIVATE);
-        if (!HomeRows.enabled(c) || Sports.nothingFollowed(c)) {
+        // the rows, or the second-half alert, need the fixtures kept current while the app is closed
+        if ((!HomeRows.enabled(c) && !HalftimeWatch.on(c)) || Sports.nothingFollowed(c)) {
             js.cancel(JOB_PERIODIC);
             sp.edit().remove("jobVersion").apply();
             return;

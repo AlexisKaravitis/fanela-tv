@@ -49,6 +49,7 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ExecutorService net, display, detail;
     private FrameLayout root, overlay;
+    private boolean newsShown;  // the second-half alert's note was considered in this activity
     private volatile HomeLayout layout;
     private HomeModel shown;
     private String pendingMatch;  // a match to open once it is on screen (from a home-screen tile)
@@ -213,6 +214,14 @@ public class HomeActivity extends Activity implements HomeLayout.Host {
         if (drawn) startCycle();  // the network: once the first frame is on screen (afterFirstDraw)
         ui.removeCallbacks(minute);
         ui.postDelayed(minute, untilNextMinute(System.currentTimeMillis()));
+        if (!newsShown) {  // once per start of the app: the second-half alert's note (HalftimeCard.news decides, twice at most)
+            newsShown = true;
+            HalftimeCard.News n = HalftimeCard.news(this);
+            if (n != null && root != null) {
+                root.addView(n, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                n.play();
+            }
+        }
     }
 
     @Override protected void onPause() {

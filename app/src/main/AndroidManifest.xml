@@ -15,6 +15,13 @@
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <!-- Keeps the optional home-screen rows' 15-minute update job across restarts -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The second-half alert (off unless the viewer turns it on): its card over other apps, and the short watcher
+         that follows one followed game from 40' until its second half starts -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- The second-half alert's alarm on Android 12+: exact when the viewer allows it (never asked for: optional) -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- The in-app updater's permission and receiver are only in builds that can update themselves: debug builds
          (src/debug) and a release with UPDATE_REPO set (src/updater, see build.gradle). -->
 
@@ -149,5 +156,11 @@
 
         <service android:name=".UpdateJob" android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service android:name=".HalftimeService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Follows one live match the viewer follows, from shortly before half-time until its second half starts, to show a small card over other apps at that moment (an opt-in setting)." />
+        </service>
+        <receiver android:name=".HalftimeService$Alarm" android:exported="false" />
     </application>
 </manifest>

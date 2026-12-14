@@ -80,6 +80,9 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private final List<SettingsViews.ClubTile> tiles = new ArrayList<>();
     private View clubsAnchor, optionsAnchor, aboutAnchor;
     private SettingsViews.OptionRow langRow, favRow, countryRow, sportsRow, rowsRow, appearanceRow, statusRow;
+    /** The second-half alert's switch (SPEC-HALFTIME); asking: Android's permission screen is open on top of us. */
+    private SettingsViews.OptionRow alertRow;
+    private boolean askingOverlay;
     private final List<SettingsViews.OptionRow> options = new ArrayList<>(), about = new ArrayList<>(), hidden = new ArrayList<>();
     private final Map<View, SettingsViews.Block> rowBlocks = new HashMap<>();
     private FrameLayout hiddenBox;
@@ -88,6 +91,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b != null) askingOverlay = b.getBoolean("askingOverlay");  // back from Android's permission screen, recreated
         overridePendingTransition(0, 0);  // the page rises in itself (220 ms)
         settings = getSharedPreferences("settings", MODE_PRIVATE);
         // the first start until it is done or skipped once; after that "Choose clubs" (the empty state) gets Settings
@@ -142,6 +146,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     @Override protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putBoolean("setup", setup);
+        out.putBoolean("askingOverlay", askingOverlay);  // a TV short of memory may close this screen behind Android's
         out.putString("league", league);
         View f = getCurrentFocus();
         out.putString("focus", key(stack.isEmpty() ? f : returns.get(0)));
@@ -198,6 +203,79 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
         resumePrompts();
         if (!prompts.isEmpty()) askNext();  // the next queued "show this row?" question, after the previous one closed
         checkHiddenRows();
+        alertBack();
+    }
+
+    // ---------- the second-half alert (SPEC-HALFTIME) ----------
+
+    /**
+     * The row: On / Off; "Needs permission" when it is on and Android's permission was taken back since. The hint says
+     * what it does, what to do on the permission screen while the card can't be shown, or that this TV only allows a
+     * plain message.
+     */
+    private void showAlert() {
+        if (alertRow == null) return;
+        boolean on = HalftimeWatch.on(this), draw = HalftimeWatch.canDraw(this), screen = HalftimeWatch.hasPermissionScreen(this);
+        boolean ask = !draw && screen;
+        alertRow.hint(I18n.t(draw ? "ht_row_hint" : ask ? "ht_row_hint_ask" : "ht_row_hint_plain"));
+        if (on && ask) { alertRow.value(I18n.t("ht_needs"), false, false); resized(alertRow); }
+        else showSwitch(alertRow, on);
+    }
+
+    /**
+     * OK on the row. Off: on at once when the card may be drawn (or this TV can only show a plain message), with a sample
+     * card so the viewer sees what it looks like; else Android's own screen for the permission, and alertBack() finishes
+     * when the viewer comes back. On: off, unless the permission is missing, when OK asks for it again.
+     */
+    private void toggleAlert() {
+        boolean on = HalftimeWatch.on(this), draw = HalftimeWatch.canDraw(this), screen = HalftimeWatch.hasPermissionScreen(this);
+        if (on && (draw || !screen)) {
+            HalftimeWatch.set(this, false);
+            showAlert();
+            announce(I18n.t("ht_row") + ", " + I18n.t("no"));
+            return;
+        }
+        if (draw || !screen) { alertOn(); return; }
+        Intent i = HalftimeWatch.permissionIntent(this);
+        try {
+            askingOverlay = true;
+            startActivity(i);
+        } catch (Exception e) {  // listed but not there after all: the plain message
+            askingOverlay = false;
+            alertOn();
+        }
+    }
+
+    /** Back from Android's permission screen: on, with the sample card, if the viewer allowed it; else as it was. */
+    private void alertBack() {
+        if (!askingOverlay) { showAlert(); return; }  // the permission may also have been taken back meanwhile
+        askingOverlay = false;
+        if (HalftimeWatch.canDraw(this)) { alertOn(); return; }
+        // back without allowing it: an alert that was on (its permission taken back since) goes off, so OK is never a trap
+        if (HalftimeWatch.on(this)) { HalftimeWatch.set(this, false); announce(I18n.t("ht_row") + ", " + I18n.t("no")); }
+        showAlert();
+    }
+
+    private void alertOn() {
+        HalftimeWatch.set(this, true);
+        showAlert();
+        announce(I18n.t("ht_row") + ", " + I18n.t("yes"));
+        sampleCard();
+    }
+
+    private void announce(String words) {
+        if (alertRow != null) alertRow.announceForAccessibility(words);
+    }
+
+    /** "This is how it will look": the card over this screen, with the favourite (or first) club's latest game. */
+    private void sampleCard() {
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() { public void run() {
+            final Match m = HalftimeCard.sample(app);
+            if (m == null) return;
+            final HalftimeCard.Art art = HalftimeCard.Art.of(app, m);
+            ui.postDelayed(new Runnable() { public void run() { if (!gone()) HalftimeCard.show(app, m, Halftime.Show.NONE, art); } }, 400);
+        }}, "fanela-sample").start();
     }
 
     @Override protected void onPause() {
@@ -371,7 +449,7 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
     private void buildMain() {
         if (main != null) { main.release(); root.removeView(main); }
         chips.clear(); tiles.clear(); options.clear(); about.clear(); hidden.clear(); rowBlocks.clear();
-        langRow = favRow = countryRow = sportsRow = rowsRow = appearanceRow = statusRow = null;
+        langRow = favRow = countryRow = sportsRow = rowsRow = appearanceRow = statusRow = alertRow = null;
         skip = done = null;
         hiddenBox = null;
         hiddenBlock = statusBlock = favBlock = null;
@@ -441,6 +519,11 @@ public class SettingsActivity extends Activity implements AppearancePage.Host {
             sportsRow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openSportsList(); } });
             addRow(p, sportsRow, 14);
             showSportsRow();
+            alertRow = row("halftime", I18n.t("ht_row"), "");
+            alertRow.reserve(I18n.t("yes"), I18n.t("no"), I18n.t("ht_needs"));
+            alertRow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { toggleAlert(); } });
+            showAlert();
+            addRow(p, alertRow, 14);
             if (HomeRows.supported(this)) {
                 // QAS-12: a followed sport has its row too (nothing followed: the clubs' words, as before)
                 rowsRow = row("rows", I18n.t("rows"), I18n.t(Sports.followed(this).isEmpty() ? "rows_hint" : "rows_hint_sports"));

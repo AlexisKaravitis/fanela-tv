@@ -14,6 +14,7 @@
                 <action android:name="app.fanela.tv.AUDIT" />
                 <action android:name="app.fanela.tv.FOLLOW" />
                 <action android:name="app.fanela.tv.TVGUIDE" />
+                <action android:name="app.fanela.tv.HALFTIME" />
             </intent-filter>
         </receiver>
     </application>

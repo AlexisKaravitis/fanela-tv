@@ -137,6 +137,20 @@ is at the top right. Then press **OK**.
 
 - **Football and basketball.** Shown when you follow a club with both teams: the list of those clubs, where **OK**
   switches each one between both sports, football only and basketball only.
+- **Second-half alert.** Watching something else during half-time? Turn this on and Fanela puts a small card at
+  the top right of the screen, over whatever you're watching, when your club's second half is about to start
+  ("Starting soon", about two minutes before) and when it has started ("Under way"). It does the same for basketball,
+  at the third quarter. The card shows both crests and the score, stays 10 seconds and never takes the remote.
+
+  The first time, the TV asks you to let Fanela "display over other apps": press **OK** on the row, switch Fanela on
+  in the TV's list, and press **Back**. A sample card then shows what the alert looks like. If you go back without
+  allowing it, the alert stays off. On a TV without that screen, the alert is a short message at the bottom instead.
+
+  Nothing shows while the TV is off or while Fanela itself is open, and a match you tune into late gets no card.
+
+  ![The second-half alert over the home screen](screenshots/second-half-alert.png)
+
+  ![Starting soon, then under way](screenshots/second-half-cards.png)
 - **Home-screen rows.** Puts a row for each club on the TV's home screen (see section 6). If the TV is hiding one of
   them, it's listed right under this switch with an **Add** button. On TVs whose home screen doesn't show rows, such
   as Google TV, this line says so.

@@ -56,6 +56,9 @@ final class I18n {
         + "Fanela doesn't send them anything about you, and it doesn't use your location.\n\n"
         + "Home-screen rows (Android TV only): if you turn them on, Fanela gives the TV's home screen pictures of match cards to display. "
         + "They stay on the TV.\n\n"
+        + "Second-half alert: if you turn it on, Fanela checks the score of your club's match during half-time, from the same "
+        + "sports sources and only while the TV is on, and draws a small card over the screen when the second half is about to "
+        + "start and when it has started. Its permission only lets it draw that card: it can't see what is on the screen.\n\n"
         + "Children: Fanela is a general-audience app and doesn't knowingly collect information from anyone.\n\n"
         + "Changes: if this policy changes, the new version will be in the app and on its release page.";
     private static final String PRIVACY_EL =
@@ -67,6 +70,9 @@ final class I18n {
         + "Το Fanela δεν τους στέλνει τίποτα για σένα και δεν χρησιμοποιεί την τοποθεσία σου.\n\n"
         + "Σειρές στην αρχική οθόνη (μόνο Android TV): αν τις ενεργοποιήσεις, το Fanela δίνει στην αρχική οθόνη εικόνες με τους αγώνες. "
         + "Μένουν στην τηλεόραση.\n\n"
+        + "Ειδοποίηση β' ημιχρόνου: αν την ενεργοποιήσεις, το Fanela ελέγχει το σκορ του αγώνα της ομάδας σου στο ημίχρονο, από τις "
+        + "ίδιες αθλητικές πηγές και μόνο όταν η τηλεόραση είναι ανοιχτή, και δείχνει μια μικρή κάρτα πάνω στην οθόνη λίγο πριν "
+        + "και μόλις ξεκινήσει το β' ημίχρονο. Η άδειά του του επιτρέπει μόνο να δείξει την κάρτα: δεν βλέπει τι παίζει στην οθόνη.\n\n"
         + "Παιδιά: το Fanela απευθύνεται σε όλους και δεν συλλέγει εν γνώσει του στοιχεία από κανέναν.\n\n"
         + "Αλλαγές: αν αλλάξει η πολιτική, η νέα έκδοση θα υπάρχει στην εφαρμογή και στη σελίδα των εκδόσεών της.";
 
@@ -171,6 +177,27 @@ final class I18n {
         p("sport_stop", "Να μην την ακολουθώ πια", "Stop following");
         p("sport_hint", "Το αλλάζεις όποτε θες: πάτα OK στην ομάδα.", "Change it any time: press OK on the club.");
         p("sports_row", "Ποδόσφαιρο και μπάσκετ", "Football and basketball");
+        // the second-half alert (SPEC-HALFTIME)
+        p("ht_row", "Ειδοποίηση β' ημιχρόνου", "Second-half alert");
+        p("ht_row_hint", "Μια μικρή κάρτα πάνω από ό,τι βλέπεις, λίγο πριν και μόλις ξεκινά το β' ημίχρονο της ομάδας σου",
+            "A small card over whatever you're watching, just before and as your club's second half starts");
+        p("ht_row_hint_ask", "Χρειάζεται την άδεια «Εμφάνιση πάνω από άλλες εφαρμογές»: πάτα OK, ενεργοποίησε το Fanela και μετά πάτα Πίσω",
+            "Needs the \"Display over other apps\" permission: press OK, turn Fanela on, then press Back");
+        p("ht_row_hint_plain", "Ως απλό μήνυμα: αυτή η τηλεόραση δεν επιτρέπει κάρτες πάνω από άλλες εφαρμογές",
+            "As a plain message: this TV doesn't let apps show cards over others");
+        p("ht_needs", "Χρειάζεται άδεια", "Needs permission");
+        p("ht_eyebrow", "Β' ΗΜΙΧΡΟΝΟ", "SECOND HALF");
+        p("ht_eyebrow_bc", "3Η ΠΕΡΙΟΔΟΣ", "THIRD QUARTER");
+        p("ht_label", "Β' ημίχρονο", "Second half");
+        p("ht_label_bc", "3η περίοδος", "Third quarter");
+        p("ht_soon", "Ξεκινά σε λίγο", "Starting soon");
+        p("ht_started", "Ξεκίνησε", "Under way");
+        p("ht_started_bc", "Ξεκίνησε", "Under way");
+        p("ht_sample", "Έτσι θα το βλέπεις", "This is how it will look");
+        p("ht_channel", "Παρακολούθηση αγώνα", "Match watch");
+        p("ht_watching", "Το Fanela περιμένει το β' ημίχρονο", "Fanela is waiting for the second half");
+        p("ht_new", "Νέο: ειδοποίηση β' ημιχρόνου", "New: second-half alert");
+        p("ht_new_where", "Ρυθμίσεις › Επιλογές", "Settings › Options");
         p("sports_row_hint", "Για κάθε ομάδα που έχει και τα δύο, διάλεξε ποιους αγώνες βλέπεις",
             "For each club that plays both, choose which games you see");
         p("sports_count_one", "%d ομάδα", "%d club"); p("sports_count", "%d ομάδες", "%d clubs");

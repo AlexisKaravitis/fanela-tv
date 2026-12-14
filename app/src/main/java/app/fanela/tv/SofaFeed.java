@@ -484,17 +484,45 @@ final class SofaFeed {
             asked.put(id, now);
         }
         try {
-            JSONObject e = new JSONObject(Net.httpLive(API + "event/" + id)).getJSONObject("event");
-            Teams.Club k = new Teams.Club();
-            k.id = m.club; k.name = m.clubIsHome ? m.home : m.away;
-            JSONObject mine = e.optJSONObject(m.clubIsHome ? "homeTeam" : "awayTeam");
-            Match n = event(e, k, m.team, mine == null ? 0 : mine.optLong("id"), now);
-            if (n == null) return null;
-            n.homeCrest = m.homeCrest; n.awayCrest = m.awayCrest; n.home = m.home; n.away = m.away; n.comp = m.comp; n.league = m.league;
-            return n;
+            return asMatch(m, liveEvent(id), now);
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** The event itself, fresh (no cache, no throttle: the second-half watcher keeps its own rhythm). */
+    static JSONObject liveEvent(String id) throws Exception {
+        return new JSONObject(Net.httpLive(API + "event/" + id)).getJSONObject("event");
+    }
+
+    /** A live event as m's update: its state and score, m's names, crests and competition. null: not this club's game. */
+    static Match asMatch(Match m, JSONObject e, long now) {
+        Teams.Club k = new Teams.Club();
+        k.id = m.club; k.name = m.clubIsHome ? m.home : m.away;
+        JSONObject mine = e.optJSONObject(m.clubIsHome ? "homeTeam" : "awayTeam");
+        Match n = event(e, k, m.team, mine == null ? 0 : mine.optLong("id"), now);
+        if (n == null) return null;
+        n.homeCrest = m.homeCrest; n.awayCrest = m.awayCrest; n.home = m.home; n.away = m.away; n.comp = m.comp; n.league = m.league;
+        return n;
+    }
+
+    /**
+     * The SofaScore event of a followed game that came from another feed (ESPN, EuroLeague, TheSportsDB, a guide): the
+     * club's cached SofaScore list, the event that kicks off within 30 minutes of it. 0: none.
+     */
+    static long eventNear(Context c, Match m) {
+        if (m.key.contains("|sofa:")) {
+            try { return Long.parseLong(m.key.substring(m.key.indexOf("sofa:") + 5)); } catch (NumberFormatException e) { return 0; }
+        }
+        JSONArray a = Cache.load(c, m.club, m.team).events();
+        long best = 0, gap = 30 * MIN + 1;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject e = a.optJSONObject(i);
+            if (e == null) continue;
+            long d = Math.abs(e.optLong("startTimestamp") * 1000L - m.start);
+            if (d < gap) { gap = d; best = e.optLong("id"); }
+        }
+        return best;
     }
 
     // ---------- the cache ----------

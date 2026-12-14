@@ -21,5 +21,6 @@ public class InitReceiver extends BroadcastReceiver {
         try { Updater.schedule(c); } catch (Exception ignored) { }
         try { Brand.applyIfIdle(c); } catch (Exception ignored) { }  // the app tile in the favourite club's kit, before the launcher redraws
         if (HomeRows.enabled(c)) { try { Updater.soon(c); } catch (Exception ignored) { } }
+        try { HalftimeWatch.arm(c); } catch (Exception ignored) { }  // alarms don't survive a restart
     }
 }

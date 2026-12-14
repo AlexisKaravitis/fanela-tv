@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.2 (14 December 2026)
+
+- Second-half alert, in Settings > Options. Watching YouTube or anything else at half-time, you get a small card at
+  the top right when your club's second half is about to start (about two minutes before) and when it has started,
+  with both crests and the score. Basketball too, at the third quarter. It's off until you turn it on, and needs the
+  TV's "display over other apps" permission, which the row asks for. Fanela only looks at the game while the TV is on,
+  from 40 minutes after kick-off until the restart.
+
 ## 1.3.1 (3 December 2026)
 
 - Football, basketball or both, for each club. When you follow a club that has both (Olympiacos, Panathinaikos,

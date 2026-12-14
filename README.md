@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/AlexisKaravitis/fanela-tv/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/release-v1.3.1-1565c0"></a>
+  <a href="https://github.com/AlexisKaravitis/fanela-tv/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/release-v1.3.2-1565c0"></a>
   <img alt="Android TV 8.0+" src="https://img.shields.io/badge/Android%20TV-8.0%2B-3ddc84">
   <img alt="Languages" src="https://img.shields.io/badge/languages-English%20%7C%20%CE%95%CE%BB%CE%BB%CE%B7%CE%BD%CE%B9%CE%BA%CE%AC-555">
   <img alt="No ads" src="https://img.shields.io/badge/ads-none-555">
@@ -43,6 +43,10 @@ up for.
 - **In Greece, the channel for every match.** The channel logo and its Magenta TV number come from the Greek TV guides. Before a
   guide lists a game, Fanela shows the channel that holds the home team's TV rights and marks it "Likely".
 - **Live scores** every 30 seconds while the app is open, then the result and whether your club won, drew or lost.
+- **Second-half alert.** Switched to YouTube at half-time? Turn this on in Settings > Options and Fanela puts a small
+  card over whatever you're watching about two minutes before your club's second half starts, and again when it has
+  started, with both crests and the score. Basketball too, at the third quarter. The card stays ten seconds and never
+  takes the remote.
 - **Rows on the TV's home screen.** On TVs with the classic Android TV home screen, each club gets its own row of
   cards, drawn large enough to read from the sofa, so you can see the next game without opening the app. Each row
   carries the Fanela shirt in that club's colours.
@@ -73,6 +77,15 @@ up for.
 | ![A match with no known TV partner](docs/screenshots/check-guide.png) | ![Fanela in Greek](docs/screenshots/home-greek.png) |
 | No official list for your country: the app says so. | The whole app in Greek, here in PAOK's colours. |
 
+### Second-half alert
+
+| | |
+|---|---|
+| ![The card over the TV's home screen](docs/screenshots/second-half-alert.png) | ![Turning the alert on](docs/screenshots/second-half-setting.png) |
+| About two minutes before the restart, over whatever is on screen. | Settings > Options: one switch, and the TV's own permission the first time. |
+
+![Starting soon, then under way](docs/screenshots/second-half-cards.png)
+
 ### Formula 1 and UFC
 
 | | |
@@ -97,9 +110,9 @@ up for.
 
 Fanela is not on Google Play. You install the APK yourself, which takes about five minutes the first time.
 
-1. Download `fanela-1.3.1.apk` from the [Releases page](https://github.com/AlexisKaravitis/fanela-tv/releases/latest).
+1. Download `fanela-1.3.2.apk` from the [Releases page](https://github.com/AlexisKaravitis/fanela-tv/releases/latest).
 2. Copy it to the TV with **Send Files to TV** or a USB stick, or install it from a computer with
-   `adb install fanela-1.3.1.apk`.
+   `adb install fanela-1.3.2.apk`.
 3. Open Fanela, choose a language and your country, pick your clubs and press **Done**.
 
 The [install guide](docs/INSTALL.md) has every step, including how to allow installs from unknown sources on Sony,
@@ -154,7 +167,7 @@ its data is more than 6 hours old.
 
 | | |
 |---|---|
-| `main` | The current release, 1.3.1 (tag `v1.3.1`). |
+| `main` | The current release, 1.3.2 (tag `v1.3.2`). |
 | `v1.0.0` | The first release, kept as a tag. |
 
 Every release and its APK is on the [Releases page](https://github.com/AlexisKaravitis/fanela-tv/releases).
